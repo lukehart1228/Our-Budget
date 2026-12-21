@@ -129,6 +129,18 @@
   /* Backup and Restore, at the bottom of every tab */
   .tools{ display:flex; gap:8px; padding:8px 16px 0; }
   .tools .btn{ flex:1; min-height:52px; background:var(--card); border:1px solid var(--button-border); border-radius:10px; font-size:18px; font-weight:700; color:var(--ink); }
+  .signin{ margin:8px 16px 0; padding:16px; }
+  .signin[hidden], .account[hidden]{ display:none; }
+  .signin-title{ font-size:22px; font-weight:600; }
+  .signin-text{ font-size:16px; color:var(--ink2); margin-top:4px; }
+  input[type="email"], input[type="password"]{ display:block; width:100%; min-height:52px; border:1px solid var(--edge); border-radius:6px; background:var(--card); color:var(--ink);
+    font:500 18px 'Barlow', system-ui, -apple-system, sans-serif; padding:0 12px; }
+  .signin-error{ font-size:16px; font-weight:600; color:var(--over-ink); margin-top:12px; }
+  .signin-error:empty{ display:none; }
+  .add-btn:disabled{ opacity:.6; }
+  .account{ display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 16px 0; font-size:16px; color:var(--ink2); }
+  .account-text{ min-width:0; overflow-wrap:anywhere; }
+  .account-btn{ background:none; border:none; min-height:44px; padding:0 8px; font-size:16px; font-weight:700; color:var(--action); text-decoration:underline; }
   .version{ text-align:center; font-size:13px; color:var(--ink2); padding:12px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
   .visually-hidden{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
 
@@ -162,6 +174,16 @@
     </nav>
   </div>
   <div class="banner" id="banner"></div>
+  <form class="signin card" id="signin" hidden novalidate>
+    <div class="signin-title">Sign in to sync</div>
+    <div class="signin-text" id="signinText">Sign in once on this phone to share the budget. Anything you add before you sign in is kept on this phone and sent once you do.</div>
+    <label class="field-label" for="signinEmail">Email</label>
+    <input type="email" id="signinEmail" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email">
+    <label class="field-label" for="signinPassword">Password</label>
+    <input type="password" id="signinPassword" autocomplete="current-password">
+    <div class="signin-error" id="signinError" role="alert"></div>
+    <button class="add-btn" id="signinBtn" type="submit">Sign in</button>
+  </form>
   <section class="summary">
     <div class="masthead-period" id="mastheadPeriod">&nbsp;</div>
     <div class="masthead-total mono" id="mastheadTotal">$0.00</div>
@@ -172,6 +194,10 @@
     <button class="btn" id="backupBtn">Backup</button>
     <button class="btn" id="restoreBtn">Restore</button>
     <input type="file" id="restoreFile" class="visually-hidden" accept="application/json,.json" tabindex="-1" aria-hidden="true">
+  </div>
+  <div class="account" id="accountRow" hidden>
+    <span class="account-text" id="accountText"></span>
+    <button class="account-btn" id="signOutBtn" type="button">Sign out</button>
   </div>
   <div class="version" id="versionLine"></div>
 </div>
@@ -186,36 +212,45 @@
    2. Click "Add project" (any name, Analytics not required).
    3. In the left menu: Build -> Realtime Database -> Create Database.
       Start in "test mode" for now.
-   4. On the Rules tab, paste these rules and click Publish:
+   4. On the Data tab, copy the URL shown at the top
+      (looks like: https://your-project-default-rtdb.firebaseio.com)
+      and paste it below as FIREBASE_URL.
+   5. Sign-in: Build -> Authentication -> Get started -> Email/Password
+      -> Enable -> Save. On the Users tab, add one account for each of
+      you. Each account gets a "User UID".
+   6. Project settings (the gear) -> General: copy the Web API Key and
+      paste it below as FIREBASE_API_KEY. It is made to be public: it
+      only says which Firebase project to talk to. What protects the
+      budget is the sign-in plus the rules in step 8.
+   7. Put this file on both phones and sign in on each.
+   8. Realtime Database -> Rules: paste these, with your two User UIDs
+      in place of UID_ONE and UID_TWO, and click Publish:
         {
           "rules": {
             "expenses": {
-              ".read": true,
+              ".read": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
               "$id": {
-                ".write": true,
+                ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
                 ".validate": "newData.hasChildren(['amount', 'category', 'date'])"
               }
             }
           }
         }
-      They let the app read the list and add or remove one entry at a
-      time, and refuse everything else: nobody can wipe or replace the
-      whole list in one go, or write anywhere outside it. Reading is
-      still open to anyone with this URL, so don't reuse this database
-      for anything sensitive.
-   5. On the Data tab, copy the URL shown at the top
-      (looks like: https://your-project-default-rtdb.firebaseio.com)
-   6. Paste it below as FIREBASE_URL, replacing the placeholder.
-   7. Send this same file to your partner's phone — once both of
-      you have the same URL pasted in, you're sharing one budget.
-   8. To check the database is set up right, open check.html (it sits
-      next to this file). Every line should say PASS.
+      Only your two accounts can read the list or add and remove one
+      entry at a time. Nobody can wipe or replace the whole list in one
+      go, or write anywhere outside it, and someone who isn't signed in
+      as one of you gets nothing at all.
+   9. Open check.html (it sits next to this file). Every line should
+      say PASS.
+   Until FIREBASE_API_KEY is filled in, the app works the old way: no
+   sign-in, and the database must still have open rules.
    ============================================================ */
 const FIREBASE_URL = "https://budget-tracker-fb306-default-rtdb.firebaseio.com";
+const FIREBASE_API_KEY = "AIzaSyBo8MRSRRcloucOBDxZC0n_wEeCoSvxgXw";
 
 // Shown at the bottom of the page so you can tell which copy a phone is
 // running. Change it every time this file changes.
-const PAGE_VERSION = '2026-10-23.2';
+const PAGE_VERSION = '2026-12-21.1';
 
 // ---- categories & monthly budgets ----
 const CATEGORIES = [
@@ -240,6 +275,7 @@ const TOTAL_MONTHLY_BUDGET = CATEGORIES.filter(c => c.type === 'budget').reduce(
 const STORAGE_KEY = 'my_ledger_cache_v1';
 const PENDING_KEY = 'budget_pending_v1';
 const DRAFT_KEY = 'budget_draft_v1';
+const AUTH_KEY = 'budget_auth_v1';
 const POLL_MS = 15000;
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -361,6 +397,7 @@ function withPending(list){
 }
 function changesWord(n){ return n === 1 ? 'change' : 'changes'; }
 function notSentNote(verb){
+  if (syncStatus === 'signedout') return `${verb} on this phone — sign in to send it`;
   return syncStatus === 'refused'
     ? `${verb} on this phone — not sent yet (see the message at the top)`
     : `${verb} on this phone — will send once you're back online`;
@@ -374,7 +411,7 @@ function setSyncStatus(status){
   const text = document.getElementById('syncText');
   const banner = document.getElementById('banner');
   const pill = document.getElementById('syncPill');
-  if (pill) pill.dataset.state = n ? 'waiting' : (status === 'refused' ? 'offline' : status);
+  if (pill) pill.dataset.state = n ? 'waiting' : ((status === 'refused' || status === 'signedout') ? 'offline' : status);
   dot.classList.remove('synced','offline');
   if (status === 'synced'){
     dot.classList.add('synced'); text.textContent = 'Synced with shared budget';
@@ -389,8 +426,14 @@ function setSyncStatus(status){
   } else if (status === 'refused'){
     dot.classList.add('offline');
     text.textContent = n ? `${n} ${changesWord(n)} saved on this phone` : 'Shared budget said no';
-    banner.textContent = "The shared budget turned this phone away (permission denied), so nothing was sent. Your changes are kept on this phone and it keeps trying. Open check.html to see why.";
+    banner.textContent = authEnabled()
+      ? "The shared budget turned this account away (permission denied), so nothing was sent. Your changes are kept on this phone and it keeps trying. The rules may not list this account yet: open check.html to see."
+      : "The shared budget turned this phone away (permission denied), so nothing was sent. Your changes are kept on this phone and it keeps trying. This copy of the app may be out of date: reload it, then open check.html if it keeps happening.";
     banner.classList.add('show','banner-warn');
+  } else if (status === 'signedout'){
+    dot.classList.add('offline');
+    text.textContent = n ? `${n} ${changesWord(n)} saved on this phone` : 'Signed out';
+    banner.classList.remove('show','banner-warn');
   } else if (status === 'unconfigured'){
     text.textContent = 'Not connected yet';
     banner.textContent = "This copy isn't linked to a shared budget yet. Open the file and paste your Firebase database URL where it says FIREBASE_URL (see the setup notes at the top of the code). Until then, entries only save on this device.";
@@ -400,16 +443,93 @@ function setSyncStatus(status){
   }
 }
 
+// ---------- sign-in (Firebase Authentication REST) ----------
+// Each phone signs in once. It keeps a long-lived "refresh token" and trades
+// it for a one-hour pass whenever it talks to the shared budget. Signing in
+// or out never touches the entries on this phone or the ones waiting to send.
+function authEnabled(){ return typeof FIREBASE_API_KEY === 'string' && /^AIza[0-9A-Za-z_-]{30,}$/.test(FIREBASE_API_KEY); }
+function loadAuth(){
+  try {
+    const a = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+    return a && typeof a.refreshToken === 'string' && a.refreshToken ? { refreshToken: a.refreshToken, email: String(a.email || ''), uid: String(a.uid || '') } : null;
+  } catch(e){ return null; }
+}
+function saveAuth(){ try { if (auth) localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); else localStorage.removeItem(AUTH_KEY); } catch(e){} }
+let auth = loadAuth();
+let idToken = null, idTokenExpires = 0, tokenPromise = null;
+function needsSignIn(){ return authEnabled() && !auth; }
+
 // Every request gives up after 20 seconds, so losing signal halfway through
 // can't leave the app stuck.
-async function firebaseRequest(path, options){
+async function timedFetch(url, options){
   const ctrl = window.AbortController ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
   try {
-    const res = await fetch(`${FIREBASE_URL}${path}`, Object.assign({ cache: 'no-store' }, options || {}, ctrl ? { signal: ctrl.signal } : {}));
-    if (!res.ok) { const err = new Error('request failed'); err.status = res.status; throw err; }
-    return await res.json();
+    return await fetch(url, Object.assign({ cache: 'no-store' }, options || {}, ctrl ? { signal: ctrl.signal } : {}));
   } finally { if (timer) clearTimeout(timer); }
+}
+// Google's sign-in service. Returns the reply, or throws with .code set to
+// its error word (e.g. INVALID_LOGIN_CREDENTIALS). A network failure throws
+// with no .code.
+async function authPost(url, body, asForm){
+  const res = await timedFetch(url, asForm
+    ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let data = null;
+  try { data = await res.json(); } catch(e){}
+  if (!res.ok) {
+    const err = new Error('auth failed');
+    err.status = res.status;
+    const msg = data && data.error && typeof data.error.message === 'string' ? data.error.message : '';
+    err.code = (msg.split(/[ :]/)[0] || ('HTTP_' + res.status)).toUpperCase();
+    if (/API key not valid/i.test(msg)) err.code = 'API_KEY_INVALID';
+    throw err;
+  }
+  return data || {};
+}
+async function signIn(email, password){
+  const r = await authPost(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+    { email, password, returnSecureToken: true });
+  if (!r.idToken || !r.refreshToken) { const err = new Error('bad reply'); err.code = 'BAD_REPLY'; throw err; }
+  auth = { refreshToken: r.refreshToken, email: r.email || email, uid: r.localId || '' };
+  saveAuth();
+  idToken = r.idToken;
+  idTokenExpires = Date.now() + (Number(r.expiresIn) || 3600) * 1000;
+}
+function signOutHere(){ auth = null; idToken = null; idTokenExpires = 0; saveAuth(); }
+// A pass that's good for at least five more minutes. If Google says the
+// sign-in itself is no longer good (password changed, account removed), this
+// phone signs out and asks again; its entries stay put.
+function getIdToken(force){
+  if (!auth) { const err = new Error('signed out'); err.signedOut = true; return Promise.reject(err); }
+  if (!force && idToken && Date.now() < idTokenExpires - 5 * 60 * 1000) return Promise.resolve(idToken);
+  if (tokenPromise) return tokenPromise;
+  const usedToken = auth.refreshToken;
+  tokenPromise = (async () => {
+    try {
+      const r = await authPost(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+        { grant_type: 'refresh_token', refresh_token: usedToken }, true);
+      if (!r.id_token) { const err = new Error('bad reply'); err.code = 'BAD_REPLY'; throw err; }
+      idToken = r.id_token;
+      idTokenExpires = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+      if (auth && r.refresh_token && auth.refreshToken === usedToken) { auth.refreshToken = r.refresh_token; saveAuth(); }
+      return idToken;
+    } catch (e) {
+      if (e.status === 400 && e.code !== 'API_KEY_INVALID') { signOutHere(); e.signedOut = true; }
+      throw e;
+    } finally { tokenPromise = null; }
+  })();
+  return tokenPromise;
+}
+
+async function firebaseRequest(path, options, retried){
+  let url = `${FIREBASE_URL}${path}`;
+  if (authEnabled()) url += (url.indexOf('?') === -1 ? '?' : '&') + 'auth=' + encodeURIComponent(await getIdToken());
+  const res = await timedFetch(url, options);
+  // A pass can run out between checking it and using it: get a fresh one and try once more.
+  if (res.status === 401 && authEnabled() && !retried) { await getIdToken(true); return firebaseRequest(path, options, true); }
+  if (!res.ok) { const err = new Error('request failed'); err.status = res.status; throw err; }
+  return await res.json();
 }
 function remoteFetch(){ return firebaseRequest('/expenses.json'); }
 // Sends everything waiting in one request, the same kind the app has always
@@ -432,6 +552,7 @@ async function sendPending(){
 let syncBusy = false, syncAgain = false;
 async function sync(opts){
   if (!isConfigured()) { setSyncStatus('unconfigured'); return null; }
+  if (needsSignIn()) { setSyncStatus('signedout'); return false; }
   if (syncBusy) { syncAgain = true; return null; }
   syncBusy = true;
   let ok = null;
@@ -449,6 +570,11 @@ async function syncOnce(opts){
     sent = await sendPending();
     data = await remoteFetch();
   } catch (e) {
+    if (e && e.signedOut) {
+      setSyncStatus('signedout');
+      showSignIn("This phone's sign-in has run out. Sign in again to keep syncing. Nothing on this phone was lost.");
+      return false;
+    }
     setSyncStatus(e && (e.status === 401 || e.status === 403) ? 'refused' : 'offline');
     if (opts.userAsked) showToast(pending.length ? "Couldn't reach the shared budget — your changes are kept on this phone" : "Couldn't reach the shared budget — showing this phone's copy");
     return false;
@@ -929,11 +1055,76 @@ document.getElementById('restoreFile').onchange = (ev) => {
   if (file) restoreFromFile(file);
 };
 
+// ---------- sign-in card and sign-out ----------
+const SIGNIN_DEFAULT_TEXT = document.getElementById('signinText').textContent;
+function showSignIn(message){
+  const form = document.getElementById('signin');
+  document.getElementById('signinText').textContent = message || SIGNIN_DEFAULT_TEXT;
+  const emailEl = document.getElementById('signinEmail');
+  if (!emailEl.value) { try { emailEl.value = localStorage.getItem(AUTH_KEY + '_email') || ''; } catch(e){} }
+  form.hidden = false;
+  renderAccount();
+}
+function hideSignIn(){ document.getElementById('signin').hidden = true; document.getElementById('signinError').textContent = ''; renderAccount(); }
+function renderAccount(){
+  const row = document.getElementById('accountRow');
+  row.hidden = !(authEnabled() && auth);
+  if (auth) document.getElementById('accountText').textContent = auth.email ? `Signed in as ${auth.email}` : 'Signed in';
+}
+function signInErrorText(e){
+  switch (e && e.code) {
+    case 'INVALID_LOGIN_CREDENTIALS': case 'EMAIL_NOT_FOUND': case 'INVALID_PASSWORD': case 'INVALID_EMAIL':
+      return "That email and password don't match an account. Check them and try again.";
+    case 'MISSING_PASSWORD': return 'Enter your password.';
+    case 'USER_DISABLED': return 'This account has been turned off in Firebase.';
+    case 'TOO_MANY_ATTEMPTS_TRY_LATER': return 'Too many tries. Wait a few minutes, then try again.';
+    case 'OPERATION_NOT_ALLOWED': return 'Email sign-in isn\u2019t turned on in Firebase yet (Authentication \u2192 Sign-in method).';
+    case 'API_KEY_INVALID': return 'The Web API Key in this copy of the app is wrong.';
+  }
+  return e && e.code ? `Couldn\u2019t sign in (${e.code}).` : "Couldn\u2019t reach the sign-in service. Check this phone is online and try again.";
+}
+document.getElementById('signin').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const email = document.getElementById('signinEmail').value.trim();
+  const pwEl = document.getElementById('signinPassword');
+  const errEl = document.getElementById('signinError');
+  const btn = document.getElementById('signinBtn');
+  errEl.textContent = '';
+  if (!email) { errEl.textContent = 'Enter your email.'; return; }
+  if (!pwEl.value) { errEl.textContent = 'Enter your password.'; return; }
+  btn.disabled = true; btn.textContent = 'Signing in\u2026';
+  try {
+    await signIn(email, pwEl.value);
+    try { localStorage.setItem(AUTH_KEY + '_email', email); } catch(e){}
+    pwEl.value = '';
+    hideSignIn();
+    showToast('Signed in');
+    const ok = await sync({ userAsked: true });
+    if (ok && pending.length === 0) showToast('Signed in and synced');
+  } catch (e) {
+    errEl.textContent = signInErrorText(e);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign in';
+  }
+});
+document.getElementById('signOutBtn').onclick = () => {
+  const n = pending.length;
+  openModal({
+    title: 'Sign out on this phone?',
+    text: n
+      ? `This phone has ${n} ${changesWord(n)} that haven't been sent yet. They stay on this phone and go out once you sign back in. Nothing is removed from the shared budget.`
+      : "The budget stays on this phone and in the shared budget. You'll need your password to sync again.",
+    confirmLabel: 'Sign out',
+    onConfirm: () => { signOutHere(); setSyncStatus('signedout'); showSignIn(); }
+  });
+};
+
 (async function init(){
   document.getElementById('versionLine').textContent = `Version ${PAGE_VERSION}`;
   expenses = withPending(loadLocalCache());
   render();
   if (!isConfigured()) { setSyncStatus('unconfigured'); return; }
+  if (needsSignIn()) showSignIn(); else renderAccount();
   await sync();
   setInterval(() => sync(), POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });

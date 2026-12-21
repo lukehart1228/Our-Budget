@@ -43,7 +43,7 @@
 <body>
 <header class="bar"><div class="bar-row"><span class="brand">BUDGET</span><span class="bar-title">Safety check</span></div></header>
 <main>
-  <p class="lede">Checks the shared budget the same way the app talks to it. Safe to run any time, as often as you like: it adds one test entry dated 1999 and removes it again straight away.</p>
+  <p class="lede">Checks the shared budget the same way the app talks to it: once as this phone's signed-in account, and once as a stranger who isn't signed in. Safe to run any time, as often as you like: it adds one test entry dated 1999 and removes it again straight away. Sign in on the app on this phone first.</p>
   <div class="card" id="out" aria-live="polite"></div>
   <div class="summary" id="summary">Checking…</div>
   <button id="again" type="button" disabled>Run again</button>
@@ -82,14 +82,37 @@ async function req(url, options){
 }
 const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
+// This phone's sign-in, saved by the app (same address, so same storage).
+// Trades it for a one-hour pass the same way the app does.
+const AUTH_KEY = 'budget_auth_v1';
+async function signedInPass(apiKey){
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) {}
+  if (!saved || typeof saved.refreshToken !== 'string' || !saved.refreshToken) return { none: true };
+  const r = await req(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: saved.refreshToken }).toString()
+  });
+  if (!r.ok || !r.body || !r.body.id_token) {
+    const msg = r.body && r.body.error && r.body.error.message || '';
+    return { error: r.status === 0 ? 'offline' : (msg || ('HTTP ' + r.status)) };
+  }
+  if (r.body.refresh_token && r.body.refresh_token !== saved.refreshToken) {
+    saved.refreshToken = r.body.refresh_token;
+    try { localStorage.setItem(AUTH_KEY, JSON.stringify(saved)); } catch (e) {}
+  }
+  return { token: r.body.id_token, email: saved.email || '' };
+}
+
 async function run(){
   out.innerHTML = '';
   summary.className = 'summary';
   summary.textContent = 'Checking…';
   again.disabled = true;
-  let fails = 0;
+  let fails = 0, openFails = 0, token = '';
   const pass = (t, d) => line('pass', t, d);
   const fail = (t, d) => { fails++; line('fail', t, d); };
+  const offline = 'No answer from the database. Is this phone online?';
 
   // Which app file is live here, and which database it points at. Read from
   // index.html itself, so this page can never check the wrong database.
@@ -97,6 +120,8 @@ async function run(){
   try { const r = await fetch('index.html', { cache: 'no-store' }); if (r.ok) html = await r.text(); } catch (e) {}
   const base = (html.match(/const FIREBASE_URL\s*=\s*"([^"]+)"/) || [])[1];
   const version = (html.match(/const PAGE_VERSION\s*=\s*'([^']+)'/) || [])[1];
+  const apiKeyRaw = (html.match(/const FIREBASE_API_KEY\s*=\s*"([^"]*)"/) || [])[1] || '';
+  const apiKey = /^AIza[0-9A-Za-z_-]{30,}$/.test(apiKeyRaw) ? apiKeyRaw : '';
   if (!base) {
     fail('Couldn\u2019t read the budget app next to this page', 'Open this page at the same address as the app, ending in /Our-Budget/check.html.');
     return finish();
@@ -104,44 +129,92 @@ async function run(){
   line('info', version ? `The budget app here is version ${version}` : 'The budget app here is the old version (it has no version number)',
        `It uses the database at ${base.replace(/^https?:\/\//, '')}`);
 
-  // 1. Read the list, as the app does every 15 seconds.
-  const read = await req(`${base}/expenses.json`);
-  if (read.ok) {
-    const n = read.body && typeof read.body === 'object' ? Object.keys(read.body).length : 0;
-    pass('Reading the shared budget works', `${n} ${n === 1 ? 'entry' : 'entries'} in it right now.`);
+  const testEntry = { zz_safety_check: { amount: 0.01, category: 'zz_check', date: '1999-01-01', note: 'Safety check, removed automatically', createdAt: Date.now() } };
+  const withAuth = (path, token) => `${base}${path}` + (token ? `?auth=${encodeURIComponent(token)}` : '');
+
+  // ---- Part 1: this phone's account, doing what the app does ----
+  if (!apiKey) {
+    fail('Sign-in isn\u2019t turned on in this copy of the app', 'Its Web API Key hasn\u2019t been filled in, so the database has to stay open to anyone with the address.');
   } else {
-    fail('Can\u2019t read the shared budget', read.status === 401 ? 'The database said permission denied. Put the rules back the way they were.' : 'No answer from the database. Is this phone online?');
-    return finish();
+    const p = await signedInPass(apiKey);
+    if (p.none) {
+      fail('This phone isn\u2019t signed in', 'Open the budget app on this phone, sign in, then run this again.');
+    } else if (p.error) {
+      fail('This phone\u2019s sign-in didn\u2019t work', p.error === 'offline' ? 'No answer from the sign-in service. Is this phone online?' : `Sign in again on the app. (${p.error})`);
+    } else {
+      token = p.token;
+      pass('This phone\u2019s sign-in works', p.email ? `Signed in as ${p.email}.` : '');
+    }
   }
 
-  // 2. Add one entry and remove it, with the same request the app uses.
-  const add = await req(`${base}/expenses.json`, json('PATCH', { zz_safety_check: { amount: 0.01, category: 'zz_check', date: '1999-01-01', note: 'Safety check, removed automatically', createdAt: Date.now() } }));
-  const remove = add.ok ? await req(`${base}/expenses.json`, json('PATCH', { zz_safety_check: null })) : { ok: false };
-  const after = remove.ok ? await req(`${base}/expenses/zz_safety_check.json`) : { ok: false };
-  if (add.ok && remove.ok && after.ok && after.body === null) {
-    pass('Adding and removing an entry works', 'The test entry is already gone again.');
-  } else if (!add.ok) {
-    fail('Adding an entry was refused', add.status === 401 ? 'Permission denied: the rules are blocking normal entries, so the app can\u2019t save anything. Put the rules back the way they were.' : 'No answer from the database. Is this phone online?');
-  } else {
-    fail('The test entry couldn\u2019t be removed', 'Run this check again to clean it up. It\u2019s dated 1999, so it doesn\u2019t show in this year\u2019s numbers.');
+  if (token || !apiKey) {
+    const who = token ? 'your account' : 'the app';
+    // 1. Read the list, as the app does every 15 seconds.
+    const read = await req(withAuth('/expenses.json', token));
+    if (read.ok) {
+      const n = read.body && typeof read.body === 'object' ? Object.keys(read.body).length : 0;
+      pass(`Reading the shared budget works for ${who}`, `${n} ${n === 1 ? 'entry' : 'entries'} in it right now.`);
+    } else {
+      fail(`Can\u2019t read the shared budget as ${who}`, read.status === 401
+        ? (token ? 'Permission denied. Check this account\u2019s User UID is in the rules, copied exactly.' : 'Permission denied. The rules are locked but this copy of the app has no sign-in.')
+        : offline);
+    }
+
+    // 2. Add one entry and remove it, with the same request the app uses.
+    if (read.ok) {
+      const add = await req(withAuth('/expenses.json', token), json('PATCH', testEntry));
+      const remove = add.ok ? await req(withAuth('/expenses.json', token), json('PATCH', { zz_safety_check: null })) : { ok: false };
+      const after = remove.ok ? await req(withAuth('/expenses/zz_safety_check.json', token)) : { ok: false };
+      if (add.ok && remove.ok && after.ok && after.body === null) {
+        pass(`Adding and removing an entry works for ${who}`, 'The test entry is already gone again.');
+      } else if (!add.ok) {
+        fail('Adding an entry was refused', add.status === 401 ? 'Permission denied: the rules are blocking normal entries, so the app can\u2019t save anything.' : offline);
+      } else {
+        fail('The test entry couldn\u2019t be removed', 'Run this check again to clean it up. It\u2019s dated 1999, so it doesn\u2019t show in this year\u2019s numbers.');
+      }
+    }
+
+    // 3. Try to write somewhere the app never writes. The protection rules
+    //    should refuse it; if they don't, take the test value straight back out.
+    const outside = await req(withAuth('/zz_safety_check.json', token), json('PUT', true));
+    if (outside.status === 401 || outside.status === 403) {
+      pass('Writing outside the expense list is refused', 'Nothing can wipe or replace the whole list in one go.');
+    } else if (outside.ok) {
+      const undo = await req(withAuth('/zz_safety_check.json', token), { method: 'DELETE' });
+      fail('The protection rules aren\u2019t on', 'The database accepts writes anywhere, so one request could wipe the whole budget.' + (undo.ok ? ' The test value was removed again.' : ' Run this check again to clean up the test value.'));
+    } else {
+      fail('Couldn\u2019t test the protection rules', offline);
+    }
   }
 
-  // 3. Try to write somewhere the app never writes. The protection rules
-  //    should refuse it; if they don't, take the test value straight back out.
-  const outside = await req(`${base}/zz_safety_check.json`, json('PUT', true));
-  if (outside.status === 401 || outside.status === 403) {
-    pass('Writing outside the expense list is refused', 'The protection rules are on: nothing can wipe or replace the whole list in one go.');
-  } else if (outside.ok) {
-    const undo = await req(`${base}/zz_safety_check.json`, { method: 'DELETE' });
-    fail('The protection rules aren\u2019t on yet', 'The database still accepts writes anywhere, so one request could wipe the whole budget.' + (undo.ok ? ' The test value was removed again.' : ' Run this check again to clean up the test value.'));
+  // ---- Part 2: a stranger with the address but no sign-in ----
+  const sRead = await req(`${base}/expenses.json`);
+  if (sRead.status === 401 || sRead.status === 403) {
+    pass('Someone who isn\u2019t signed in can\u2019t read the budget', 'The database turned them away.');
+  } else if (sRead.ok) {
+    openFails++;
+    fail('Anyone with the address can still read the budget', 'The rules aren\u2019t locked to your two accounts yet.');
   } else {
-    fail('Couldn\u2019t test the protection rules', 'No answer from the database. Is this phone online?');
+    fail('Couldn\u2019t test what a stranger can read', offline);
+  }
+  const sAdd = await req(`${base}/expenses.json`, json('PATCH', testEntry));
+  if (sAdd.status === 401 || sAdd.status === 403) {
+    pass('Someone who isn\u2019t signed in can\u2019t add or remove entries', 'The database turned them away.');
+  } else if (sAdd.ok) {
+    openFails++;
+    const undo = await req(`${base}/expenses.json`, json('PATCH', { zz_safety_check: null }));
+    fail('Anyone with the address can still add or remove entries', 'The rules aren\u2019t locked to your two accounts yet.' + (undo.ok ? ' The test entry was removed again.' : ' Run this check again to clean up the test entry.'));
+  } else {
+    fail('Couldn\u2019t test what a stranger can change', offline);
   }
 
   finish();
   function finish(){
-    summary.textContent = fails ? `${fails} ${fails === 1 ? 'check' : 'checks'} failed` : 'All checks passed';
-    summary.className = 'summary ' + (fails ? 'fail' : 'pass');
+    const onlyOpen = token && openFails > 0 && fails === openFails;
+    if (!fails) summary.textContent = token ? 'All checks passed: only your accounts can open the budget' : 'All checks passed';
+    else if (onlyOpen) summary.textContent = 'Sign-in works. Ready to lock the rules.';
+    else summary.textContent = `${fails} ${fails === 1 ? 'check' : 'checks'} failed`;
+    summary.className = 'summary' + (onlyOpen ? '' : (fails ? ' fail' : ' pass'));
     again.disabled = false;
   }
 }
