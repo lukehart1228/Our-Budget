@@ -361,7 +361,7 @@ const FIREBASE_API_KEY = "AIzaSyBo8MRSRRcloucOBDxZC0n_wEeCoSvxgXw";
 
 // Shown at the bottom of the page so you can tell which copy a phone is
 // running. Change it every time this file changes.
-const PAGE_VERSION = '2026-12-21.7';
+const PAGE_VERSION = '2026-12-21.8';
 
 // ---- built-in 2026 categories ----
 // Only used until the budget has been loaded into the locked database. New
@@ -1317,18 +1317,21 @@ function moveForm(key){
   const l = lineFor(key), now_ = currentYM(); if (!l || !books.lines[key]) return;
   const F = freeCash(now_, fundsIn(now_)), has = fundBalance(l, now_);
   openForm(esc(l.label), `<div class="sub">${money(has)} in this fund.${F && !l.apart ? ` ${money(F.free)} in unrestricted cash.` : ''}</div>
-    <label class="field-label" for="vDir">What are you doing?</label><select id="vDir"><option value="1">Adding money</option><option value="-1">Taking money out</option></select>
-    <label class="field-label" for="vAmt">Amount</label><input type="text" inputmode="decimal" id="vAmt"><label class="field-label" for="vDate">Date</label><input type="date" id="vDate" value="${todayISO()}"><label class="field-label" for="vNote">Note <span class="opt">(optional)</span></label><input type="text" id="vNote"><div class="cat-hint" id="vHint"></div>`, 'Save');
-  const hint = () => { const v = parseMoney($('vAmt').value), d = +$('vDir').value; $('vHint').textContent = !(v > 0) ? '' : `${l.label} will have ${money(has + d * v)}.${F && !l.apart ? ` Unrestricted cash will be ${money(F.free - d * v)}.` : ''}`; };
+    <label class="field-label" for="vDir">What are you doing?</label><select id="vDir"><option value="1">Adding money</option><option value="-1">Taking money out</option><option value="0">Setting the balance</option></select>
+    <label class="field-label" for="vAmt" id="vAmtLabel">Amount</label><input type="text" inputmode="decimal" id="vAmt"><label class="field-label" for="vDate">Date</label><input type="date" id="vDate" value="${todayISO()}"><label class="field-label" for="vNote">Note <span class="opt">(optional)</span></label><input type="text" id="vNote"><div class="cat-hint" id="vHint"></div>`, 'Save');
+  // How much the fund changes by: setting the balance works out the difference.
+  const change = () => { const v = parseMoney($('vAmt').value), d = +$('vDir').value; return d ? d * v : cents(v - has); };
+  const hint = () => { const c = change(), set = $('vDir').value === '0'; $('vAmtLabel').textContent = set ? 'New balance' : 'Amount'; $('vHint').textContent = isNaN(c) || !c ? (set ? 'For interest: type what the account has now, and the app adds the difference.' : '') : `${set ? `${c > 0 ? 'Adds' : 'Takes out'} ${money(Math.abs(c))}. ` : ''}${l.label} will have ${money(has + c)}.${F && !l.apart ? ` Unrestricted cash will be ${money(F.free - c)}.` : ''}`; };
   ['vAmt', 'vDir'].forEach(id => { $(id).oninput = hint; });
   $('mOk').onclick = () => {
     const v = parseMoney($('vAmt').value), d = +$('vDir').value, date = $('vDate').value;
-    if (!(v > 0)) return formErr('Enter an amount greater than $0.');
+    if (d ? !(v > 0) : !(v >= 0)) return formErr(d ? 'Enter an amount greater than $0.' : 'Enter the balance.');
+    if (!change()) return formErr('That\u2019s what it has already.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayISO()) return formErr('Pick today or an earlier date.');
     if (!newestAt(l.f, date.slice(0,7)) || !isFund(l, date.slice(0,7)) || date.slice(0,7) < fundSince(l, now_)) return formErr('This fund hadn\u2019t started yet on that date.');
     if (d < 0 && v > has + .004) return formErr(`There's only ${money(has)} in this fund.`);
-    const raw = books.lines[key], note = $('vNote').value.trim();
-    closeForm(); saveToBooks([['lines', key, Object.assign({}, raw, { adds: Object.assign({}, raw.adds, { [newId('v')]: { date, amount: d * v, note } }) })]], d > 0 ? `Added to ${l.label}` : `Taken out of ${l.label}`);
+    const raw = books.lines[key], note = $('vNote').value.trim() || (d ? '' : 'Balance update'), amount = change();
+    closeForm(); saveToBooks([['lines', key, Object.assign({}, raw, { adds: Object.assign({}, raw.adds, { [newId('v')]: { date, amount, note } }) })]], amount > 0 ? `Added to ${l.label}` : `Taken out of ${l.label}`);
   };
 }
 function freeCashHTML(ym, list){
@@ -1340,14 +1343,15 @@ function renderFunds(){
   const ym = fundMonth || currentYM(), y = ym.slice(0,4), list = fundsIn(ym), upTo = yearMonths(y).filter(m => m <= ym);
   const later = allLines().filter(l => list.indexOf(l) === -1).map(l => { const p = l.f.find(x => x.from > ym && x.start !== null); if (!p) return null; const v = amtAt(l, p.from) !== null ? p : l.v.find(x => x.from > p.from && x.amt !== null); return v ? { l, m: v.from, start: p.start } : null; }).filter(Boolean);
   const added = sum(list, l => fundAdded(l, ym)), spent = sum(list, l => spentIn(l.key, ym));
-  const edit = l => books.lines[l.key] ? `<button class="account-btn" data-fundmove="${l.key}">Add or take out money</button><button class="account-btn" data-line="${l.key}">Change amount or balance</button>` : '';
+  const edit = l => books.lines[l.key] ? `<button class="account-btn" data-fundmove="${l.key}">Update balance or move money</button><button class="account-btn" data-line="${l.key}">Change amount or balance</button>` : '';
   return `
     <div class="card">${navHTML('fund', ymName(ym))}<div class="sub">${ym > currentYM() ? 'In all your funds by the end of the month, if nothing else is spent' : ym === currentYM() ? 'In all your funds' : 'In all your funds at the end of the month'}</div><div class="big mono">${money(sum(list, l => fundBalance(l, ym)))}</div><div class="sub">${money(added)} added, ${money(spent)} spent this month</div></div>
     ${freeCashHTML(ym, list)}
     <div class="section-title">Your funds</div><div class="section-sub">Tap one to see what's been spent from it, or to add money.</div>
     <div class="card">${list.map(l => {
       const es = expenses.filter(e => e.category === l.key && e.date.slice(0,7) <= ym && e.date.startsWith(y) && e.date.slice(0,7) >= fundSince(l, ym)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt), bal = fundBalance(l, ym);
-      return `<details class="hist" data-hist="fund_${l.key}" data-fund="${l.key}"><summary><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">${l.apart ? 'Separate account. ' : ''}${fundAdded(l, ym) < 0 ? '-' : '+'}${money(Math.abs(fundAdded(l, ym)))} this month${spentIn(l.key, ym) > 0 ? `, ${money(spentIn(l.key, ym))} spent` : ''}</span></span><span class="mono${bal < -.004 ? ' warn' : ''}">${money(bal)}</span></summary><div class="hist-body">${kv(`Added in ${y}`, money(sum(upTo, m => fundAdded(l, m))))}${kv(`Spent in ${y}`, money(sum(es, e => e.amount)))}${l.adds.filter(m => m.date.startsWith(y) && m.date.slice(0,7) <= ym && m.date.slice(0,7) >= fundSince(l, ym)).sort((p, q) => p.date < q.date ? 1 : -1).map(m => `<div class="line-item"><span class="line-date">${formatShortDate(m.date)}</span><span class="line-text"><span class="line-label">${m.amount > 0 ? 'Added' : 'Taken out'}</span>${m.note ? `<span class="line-note">${esc(m.note)}</span>` : ''}</span><span class="line-amount mono">${m.amount > 0 ? '+' : '-'}${money(Math.abs(m.amount))}</span><button class="del-btn" data-delmove="${l.key}:${m.id}" aria-label="Remove">&times;</button></div>`).join('')}${es.map(e => entryHTML(e, true)).join('')}${edit(l)}</div></details>`; }).join('') || `<div class="empty-state">No sinking funds in ${ymName(ym)}.</div>`}</div>
+      return `<details class="hist" data-hist="fund_${l.key}" data-fund="${l.key}"><summary><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">${l.apart ? 'Separate account. ' : ''}${!fundAdded(l, ym) ? (amtAt(l, ym) ? 'Nothing added this month' : 'No monthly amount') : `${fundAdded(l, ym) < 0 ? '-' : '+'}${money(Math.abs(fundAdded(l, ym)))} this month`}${spentIn(l.key, ym) > 0 ? `, ${money(spentIn(l.key, ym))} spent` : ''}</span></span><span class="mono${bal < -.004 ? ' warn' : ''}">${money(bal)}</span></summary><div class="hist-body">${kv(`Added in ${y}`, money(sum(upTo, m => fundAdded(l, m))))}${kv(`Spent in ${y}`, money(sum(es, e => e.amount)))}${l.adds.filter(m => m.date.startsWith(y) && m.date.slice(0,7) <= ym && m.date.slice(0,7) >= fundSince(l, ym)).sort((p, q) => p.date < q.date ? 1 : -1).map(m => `<div class="line-item"><span class="line-date">${formatShortDate(m.date)}</span><span class="line-text"><span class="line-label">${m.amount > 0 ? 'Added' : 'Taken out'}</span>${m.note ? `<span class="line-note">${esc(m.note)}</span>` : ''}</span><span class="line-amount mono">${m.amount > 0 ? '+' : '-'}${money(Math.abs(m.amount))}</span><button class="del-btn" data-delmove="${l.key}:${m.id}" aria-label="Remove">&times;</button></div>`).join('')}${es.map(e => entryHTML(e, true)).join('')}${edit(l)}</div></details>`; }).join('') || `<div class="empty-state">No sinking funds in ${ymName(ym)}.</div>`}</div>
+    ${hasPlan() ? '<button class="add-line" data-addfund="1">Add a fund</button>' : ''}
     ${later.length ? `<div class="section-title">Starting later</div><div class="card">${later.map(({ l, m, start }) => { return books.lines[l.key]
       ? `<button class="bline" data-line="${l.key}" data-line-month="${m}"><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">Starts ${ymName(m)} with ${money(start)}</span></span><span class="mono">${money(amtAt(l, m) || 0)}</span><span class="chev">&rsaquo;</span></button>` : ''; }).join('')}</div>` : ''}`;
 }
@@ -1392,14 +1396,14 @@ function fromMonth(map, from, value){ const out = {}; Object.keys(map).forEach(m
 const asMap = (list, k, none) => { const o = {}; list.forEach(x => { o[x.from] = x[k] === null || x[k] === '' ? none : x[k]; }); return o; };
 // The record for a line with its fund history rewritten in the current form.
 function withFund(rec, l, f){ const out = Object.assign({}, rec, { f, early: l.early }); ['type', 'start', 'anchor', 'fundFrom'].forEach(k => { delete out[k]; }); return out; }
-function editLine(key, month){
+function editLine(key, month, asFund){
   const l = key ? lineFor(key) : null, ym = month || budgetMonth(), firstYear = ym.slice(0,4), cur = l ? amtAt(l, ym) : null;
   if (key && !books.lines[key]) return;
   let months = ''; for (let i = 0, m = `${firstYear}-01`; i < 24; i++, m = ymAdd(m, 1)) months += `<option value="${m}"${m === ym ? ' selected' : ''}>${ymName(m)}</option>`;
-  openForm(l ? esc(l.label) : 'Add a budget line', `
+  openForm(l ? esc(l.label) : asFund ? 'Add a fund' : 'Add a budget line', `
     <label class="field-label" for="fName">Name</label><input type="text" id="fName" value="${l ? esc(l.label) : ''}">
     ${l ? '' : `<label class="field-label" for="fGroup">Section</label><select id="fGroup">${GROUPS.map((g, i) => `<option value="${i}">${esc(g)}</option>`).join('')}</select>`}
-    <label class="field-label" for="fAmt">Amount each month</label><input type="text" id="fAmt" inputmode="decimal" value="${cur === null ? '' : cur.toFixed(2)}">
+    <label class="field-label" for="fAmt">Amount each month</label><input type="text" id="fAmt" inputmode="decimal" value="${cur === null ? '' : cur.toFixed(2)}">${asFund ? '<div class="cat-hint">Enter 0 for one that doesn\u2019t grow each month, like an emergency fund.</div>' : ''}
     <label class="field-label" for="fType">Kind</label><select id="fType"><option value="month">Regular monthly line</option><option value="fund">Sinking fund (builds up)</option></select>
     <div id="fStartWrap" hidden><label class="field-label" for="fStart" id="fStartLabel"></label><input type="text" id="fStart" inputmode="decimal"><label class="tick"><input type="checkbox" id="fApart"${l && l.apart ? ' checked' : ''}> <span>Kept in a separate account, not in my cash</span></label></div>
     <label class="field-label" for="fFrom">Changes start in</label><select id="fFrom">${months}</select><div class="cat-hint" id="fHint"></div>
@@ -1429,6 +1433,7 @@ function editLine(key, month){
     }
     $('fJoin').querySelectorAll('input').forEach(b => { b.onchange = () => { joinTouched = true; }; });
   };
+  if (asFund) { $('fType').value = 'fund'; $('fGroup').value = String(GROUPS.length - 1); }
   refresh();
   $('fFrom').onchange = refresh;
   $('fType').onchange = () => { kindTouched = true; refresh(); };
@@ -1624,6 +1629,7 @@ $('content').addEventListener('click', e => {
   else if (t = at('[data-jump-month]')) { monthCursor = { y: yearCursor, m: +t.dataset.jumpMonth }; trackView = 'month'; render(true); }
   else if (t = at('[data-track]')) toggleTrack(t.dataset.track);
   else if (t = at('[data-line]')) editLine(t.dataset.line, t.dataset.lineMonth || (activeTab === 'funds' ? fundMonth || currentYM() : ''));
+  else if (at('[data-addfund]')) editLine('', currentYM(), true);
   else if (t = at('[data-fundmove]')) moveForm(t.dataset.fundmove);
   else if (t = at('[data-delmove]')) { const [k, id] = t.dataset.delmove.split(':'); openModal({ title: 'Undo this?', text: 'The fund goes back to what it was before, for both of you.', confirmLabel: 'Undo it', onConfirm: () => { const raw = books.lines[k], a = Object.assign({}, raw.adds); delete a[id]; saveToBooks([['lines', k, Object.assign({}, raw, { adds: a })]], 'Undone'); } }); }
   else if (t = at('[data-loan]')) loanForm(t.dataset.loan);
