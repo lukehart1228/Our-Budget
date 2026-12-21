@@ -157,6 +157,69 @@
           pointer-events:none; max-width:90%; text-align:center; }
   .toast.show{ opacity:1; }
   @media (prefers-reduced-motion: reduce){ .toast{ transition:none; } }
+  .tabs{ padding:0 4px; }
+  .tab{ flex:1 1 auto; font-size:17px; padding:0 4px; white-space:nowrap; }
+  .seg{ display:flex; background:var(--line); border-radius:10px; padding:3px; margin-bottom:8px; }
+  .seg button{ flex:1; min-height:44px; background:none; border:none; border-radius:8px; font-size:16px; font-weight:600; color:var(--ink2); }
+  .seg button.on{ background:var(--card); color:var(--ink); }
+  .big{ font-size:36px; line-height:1.1; }
+  .kv{ display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--line); font-size:18px; }
+  .kv:first-child{ border-top:none; }
+  .kv .mono{ font-size:20px; white-space:nowrap; }
+  .kv small, .sub{ display:block; font-size:16px; color:var(--ink2); }
+  .kv.total{ font-weight:700; }
+  .group-head{ display:flex; justify-content:space-between; align-items:baseline; margin:16px 0 8px; }
+  .group-head .section-title{ margin:0; }
+  .group-head .mono{ font-size:20px; }
+  .bline{ display:flex; width:100%; align-items:center; gap:12px; min-height:56px; padding:8px 0; background:none; border:none; border-top:1px solid var(--line); text-align:left; }
+  .bline:first-child{ border-top:none; }
+  .bline .mono{ font-size:20px; white-space:nowrap; }
+  .bline .chev{ color:var(--ink2); font-size:22px; line-height:1; }
+  .add-line{ width:100%; min-height:52px; background:var(--card); border:1px solid var(--button-border); border-radius:10px; font-weight:700; margin-top:8px; }
+  .split{ display:flex; gap:2px; height:20px; margin:12px 0 8px; }
+  .split i{ display:block; border-radius:3px; }
+  .key{ display:flex; flex-wrap:wrap; gap:4px 16px; font-size:16px; color:var(--ink2); }
+  .key span::before, .dot::before{ content:''; display:inline-block; width:12px; height:12px; border-radius:3px; background:var(--c); margin-right:6px; }
+  .tiles{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+  .tile{ background:var(--card); border-radius:10px; padding:12px 16px; }
+  .tile .mono{ font-size:26px; line-height:1.15; }
+  .tile .sub{ font-size:15px; }
+  .modal-overlay.form{ align-items:flex-start; overflow-y:auto; padding:calc(16px + env(safe-area-inset-top, 0px)) 16px 24px; }
+  .modal-overlay.form .modal-box{ margin:auto; max-width:440px; }
+  .form .modal-actions{ margin-top:16px; }
+  .modal-extra{ text-align:center; margin-top:8px; }
+  .acct{ display:flex; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--line); }
+  .acct:first-child{ border-top:none; }
+  .acct label{ flex:1; font-size:18px; min-width:0; overflow-wrap:anywhere; }
+  .acct input{ width:148px !important; text-align:right; font-family:'Barlow Condensed','Barlow',sans-serif !important; font-size:20px !important; font-weight:700 !important; }
+  details.hist{ border-top:1px solid var(--line); }
+  details.hist:first-child{ border-top:none; }
+  details.hist summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 0; }
+  details.hist summary::-webkit-details-marker{ display:none; }
+  details.hist .mono{ font-size:20px; }
+  .hist-body{ padding:0 0 12px; }
+  .chart-title{ font-size:20px; font-weight:600; }
+  .chart{ position:relative; margin-top:8px; touch-action:pan-y; }
+  .chart svg{ display:block; width:100%; height:auto; overflow:visible; }
+  .chart text{ font:500 13px 'Barlow', system-ui, sans-serif; fill:var(--ink2); }
+  .tip{ position:absolute; top:0; pointer-events:none; background:var(--bar); color:var(--bar-text); border-radius:6px; padding:8px 10px; font-size:14px; line-height:1.35; width:max-content; max-width:200px; display:none; z-index:2; }
+  .tip b{ display:block; font-size:16px; }
+  .hbar{ margin:0 0 12px; } .hbar:last-child{ margin:0; }
+  .hbar-top{ display:flex; justify-content:space-between; gap:8px; font-size:17px; margin-bottom:4px; }
+  .line-date{ width:auto; min-width:52px; white-space:nowrap; }
+  .brow{ display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); }
+  .brow:first-child{ border-top:none; }
+  .brow .bline{ border-top:none; flex:1; min-width:0; }
+  .sw{ width:44px; height:48px; padding:0; background:none; border:none; flex-shrink:0; display:flex; align-items:center; }
+  .sw i{ display:block; position:relative; width:44px; height:26px; border-radius:999px; background:var(--edge); }
+  .sw i::after{ content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; }
+  .sw[aria-checked="true"] i{ background:var(--action); }
+  .sw[aria-checked="true"] i::after{ left:21px; }
+  .summary[hidden]{ display:none; }
+  .warn{ color:var(--over-ink); }
+  .chart-title + .seg{ margin-top:8px; }
+  .chart + .key{ margin-top:8px; }
+  .acct .del-btn{ margin-left:-8px; margin-right:-10px; }
 </style>
 </head>
 <body>
@@ -169,8 +232,11 @@
     </div>
     <nav class="tabs">
       <button class="tab active" data-tab="log">Log</button>
-      <button class="tab" data-tab="month">Month</button>
-      <button class="tab" data-tab="year">Year</button>
+      <button class="tab" data-tab="track">Track</button>
+      <button class="tab" data-tab="funds">Funds</button>
+      <button class="tab" data-tab="budget">Budget</button>
+      <button class="tab" data-tab="worth">Net worth</button>
+      <button class="tab" data-tab="data">Data</button>
     </nav>
   </div>
   <div class="banner" id="banner"></div>
@@ -233,12 +299,48 @@
                 ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
                 ".validate": "newData.hasChildren(['amount', 'category', 'date'])"
               }
+            },
+            "plan": {
+              ".read": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
+              "lines": {
+                "$id": {
+                  ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
+                  ".validate": "newData.hasChildren(['label', 'v'])"
+                }
+              },
+              "income": {
+                "$id": {
+                  ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
+                  ".validate": "newData.hasChildren(['label'])"
+                }
+              },
+              "tax": {
+                "$id": {
+                  ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
+                  ".validate": "newData.hasChildren(['state'])"
+                }
+              }
+            },
+            "networth": {
+              ".read": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
+              "accounts": {
+                "$id": {
+                  ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
+                  ".validate": "newData.hasChildren(['g', 'label'])"
+                }
+              },
+              "checks": {
+                "$id": {
+                  ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
+                  ".validate": "newData.hasChildren(['date'])"
+                }
+              }
             }
           }
         }
-      Only your two accounts can read the list or add and remove one
-      entry at a time. Nobody can wipe or replace the whole list in one
-      go, or write anywhere outside it, and someone who isn't signed in
+      Only your two accounts can read anything, or add, change and
+      remove one item at a time. Nobody can wipe a whole list in one
+      go, or write anywhere else, and someone who isn't signed in
       as one of you gets nothing at all.
    9. Open check.html (it sits next to this file). Every line should
       say PASS.
@@ -250,9 +352,11 @@ const FIREBASE_API_KEY = "AIzaSyBo8MRSRRcloucOBDxZC0n_wEeCoSvxgXw";
 
 // Shown at the bottom of the page so you can tell which copy a phone is
 // running. Change it every time this file changes.
-const PAGE_VERSION = '2026-12-21.1';
+const PAGE_VERSION = '2026-12-21.3';
 
-// ---- categories & monthly budgets ----
+// ---- built-in 2026 categories ----
+// Only used until the budget has been loaded into the locked database. New
+// amounts never go in this file, because it's public on GitHub.
 const CATEGORIES = [
   {key:'groceries', label:'Groceries', color:'#B5652D', type:'budget', budget:800},
   {key:'fun', label:'Fun Account', color:'#C79A3B', type:'budget', budget:100},
@@ -271,7 +375,6 @@ const LEGACY_CATEGORIES = [
   {key:'personal', label:'Personal Spending (old)', color:'#8C7B63', type:'legacy'},
 ];
 const ALL_CATEGORIES = CATEGORIES.concat(LEGACY_CATEGORIES);
-const TOTAL_MONTHLY_BUDGET = CATEGORIES.filter(c => c.type === 'budget').reduce((s,c) => s + c.budget, 0);
 const STORAGE_KEY = 'my_ledger_cache_v1';
 const PENDING_KEY = 'budget_pending_v1';
 const DRAFT_KEY = 'budget_draft_v1';
@@ -290,27 +393,7 @@ const openedAt = now();
 let monthCursor = { y: openedAt.getFullYear(), m: openedAt.getMonth() };
 let yearCursor = openedAt.getFullYear();
 
-function catInfo(key){ return ALL_CATEGORIES.find(c => c.key === key) || CATEGORIES[0]; }
-function isPoolCategory(key){ const c = catInfo(key); return !!c && c.type === 'pool'; }
 function currentYM(){ const d = now(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
-function monthsBetweenInclusive(fromYM, toYM){
-  const [fy,fm] = fromYM.split('-').map(Number);
-  const [ty,tm] = toYM.split('-').map(Number);
-  return (ty*12+tm) - (fy*12+fm) + 1;
-}
-function poolContributionsThrough(cat, throughYM){
-  if (throughYM < cat.poolAnchorYM) return 0;
-  return monthsBetweenInclusive(cat.poolAnchorYM, throughYM) * cat.monthlyContribution;
-}
-function poolExpensesThrough(cat, throughYM){
-  return expenses.filter(e => e.category === cat.key && e.date.slice(0,7) <= throughYM).reduce((s,e) => s + e.amount, 0);
-}
-function poolBalanceThrough(cat, throughYM){
-  return cat.startingBalance + poolContributionsThrough(cat, throughYM) - poolExpensesThrough(cat, throughYM);
-}
-function poolContributionForMonth(cat, ym){
-  return ym >= cat.poolAnchorYM ? cat.monthlyContribution : 0;
-}
 function todayISO(){
   const t = now();
   const y = t.getFullYear(), m = String(t.getMonth()+1).padStart(2,'0'), d = String(t.getDate()).padStart(2,'0');
@@ -403,10 +486,200 @@ function notSentNote(verb){
     : `${verb} on this phone — will send once you're back online`;
 }
 
+// ---------- budget plan and net worth ("the books") ----------
+// None of these numbers are in this file. They live in the locked database
+// under plan/ and networth/, with a copy on each signed-in phone:
+//   lines     one budget line. v = amounts by the month they start ("stop"
+//             ends the line), t = Track switch by the month it was flipped.
+//             A month uses the newest one that had started by then, so a
+//             change never reaches back into earlier months.
+//   income    yearly income, by year          tax   rates used for the estimate
+//   accounts  net worth accounts              checks  one row per check-in
+const BOOK_PATHS = { lines: 'plan/lines', income: 'plan/income', tax: 'plan/tax', accounts: 'networth/accounts', checks: 'networth/checks' };
+const BOOK_KINDS = Object.keys(BOOK_PATHS);
+const BOOKS_KEY = 'budget_books_v1';
+const BOOKS_PENDING_KEY = 'budget_books_pending_v1';
+const ID_OK = /^[A-Za-z0-9_-]{1,100}$/;
+const YM_OK = /^\d{4}-(0[1-9]|1[0-2])$/;
+const GROUPS = ['Giving','House & utilities','Vehicle','Living','Medical','Fun & other','Savings'];
+const NW_PARTS = [ {k:'cash',label:'Cash',c:'#257de0'}, {k:'ret',label:'Retirement',c:'#f47230'}, {k:'house',label:'House equity',c:'#00b894'}, {k:'kids',label:"Kids' accounts",c:'#f2a600'} ];
+const SPLIT = [ {k:'spending',label:'Spending',c:'#257de0'}, {k:'giving',label:'Giving',c:'#f47230'}, {k:'saving',label:'Saving',c:'#00b894'} ];
+
+function emptyBooks(){ return { lines:{}, income:{}, tax:{}, accounts:{}, checks:{} }; }
+function isObj(v){ return !!v && typeof v === 'object' && !Array.isArray(v); }
+function cleanBooks(raw){
+  const out = emptyBooks();
+  if (isObj(raw)) BOOK_KINDS.forEach(k => { if (isObj(raw[k])) Object.keys(raw[k]).forEach(id => { if (ID_OK.test(id) && id.indexOf('zz_') !== 0 && isObj(raw[k][id])) out[k][id] = raw[k][id]; }); });
+  return out;
+}
+let books = (() => { try { return cleanBooks(JSON.parse(localStorage.getItem(BOOKS_KEY) || 'null')); } catch(e){ return emptyBooks(); } })();
+let booksPending = (() => {
+  const out = {};
+  try { const p = JSON.parse(localStorage.getItem(BOOKS_PENDING_KEY) || '{}');
+    if (isObj(p)) Object.keys(p).forEach(k => { const [kind, id] = k.split('/'); if (BOOK_PATHS[kind] && ID_OK.test(id || '') && isObj(p[k]) && (p[k].v === null || isObj(p[k].v))) out[k] = p[k]; }); } catch(e){}
+  return out;
+})();
+let booksState = 'unknown';      // 'unknown' until the database answers, then 'ok' or 'refused'
+let booksRev = 0;
+function saveBooks(){ booksRev++; try { localStorage.setItem(BOOKS_KEY, JSON.stringify(books)); } catch(e){} }
+function saveBooksPending(){ try { localStorage.setItem(BOOKS_PENDING_KEY, JSON.stringify(booksPending)); } catch(e){} }
+function booksWaiting(){ return Object.keys(booksPending).length; }
+function waitingCount(){ return pending.length + booksWaiting(); }
+function overlayPending(b){
+  Object.keys(booksPending).forEach(k => { const [kind, id] = k.split('/'); if (booksPending[k].v === null) delete b[kind][id]; else b[kind][id] = booksPending[k].v; });
+  return b;
+}
+// Changes go on the phone's waiting list before anything is sent, the same
+// as entries do. list = [[kind, id, value or null], ...]
+function queueBooks(list){
+  list.forEach(([kind, id, v]) => { booksPending[kind + '/' + id] = { v }; });
+  saveBooksPending();
+  books = overlayPending(books);
+  saveBooks();
+}
+async function saveToBooks(list, message){
+  queueBooks(list);
+  refreshView(true);
+  showToast(message);
+  if (await sync() === false) showToast(notSentNote('Saved'));
+}
+async function sendBooks(){
+  for (const kind of BOOK_KINDS) {
+    const keys = Object.keys(booksPending).filter(k => k.split('/')[0] === kind);
+    if (!keys.length) continue;
+    const batch = {}, body = {};
+    keys.forEach(k => { batch[k] = booksPending[k]; body[k.split('/')[1]] = booksPending[k].v; });
+    await firebaseRequest(`/${BOOK_PATHS[kind]}.json`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, true);
+    keys.forEach(k => { if (booksPending[k] === batch[k]) delete booksPending[k]; });
+    saveBooksPending();
+  }
+}
+// Runs after the entries have synced, and on its own: if the database rules
+// don't cover plan/ and networth/ yet, entries still sync as normal.
+async function syncBooks(){
+  let plan, worth;
+  try {
+    await sendBooks();
+    [plan, worth] = await Promise.all([firebaseRequest('/plan.json', undefined, true), firebaseRequest('/networth.json', undefined, true)]);
+  } catch (e) {
+    if (e && e.signedOut) throw e;
+    const refused = !!e && (e.status === 401 || e.status === 403);
+    const was = booksState;
+    if (refused) booksState = 'refused';
+    if (was !== booksState) booksRev++;
+    return refused ? 'refused' : 'offline';
+  }
+  if (booksState !== 'ok') { booksState = 'ok'; booksRev++; }
+  const cloud = cleanBooks(Object.assign({}, isObj(plan) ? plan : {}, isObj(worth) ? worth : {}));
+  // Same safety net as the entries: the app can't empty these, so if a whole
+  // list comes back empty while this phone has it, put this phone's copy back.
+  let putBack = false;
+  ['lines', 'checks'].forEach(kind => {
+    const known = Object.keys(books[kind]).filter(id => !(kind + '/' + id in booksPending));
+    if (!Object.keys(cloud[kind]).length && known.length > 1) { queueBooks(known.map(id => [kind, id, books[kind][id]])); putBack = true; }
+  });
+  if (putBack) { syncAgain = true; return 'ok'; }
+  const merged = overlayPending(cloud);
+  if (JSON.stringify(merged) !== JSON.stringify(books)) { books = merged; saveBooks(); }
+  return 'ok';
+}
+
+// ---------- reading the plan ----------
+const num2 = v => { const n = Number(v); return typeof v !== 'boolean' && v !== null && v !== '' && isFinite(n) ? n : NaN; };
+function normalizeLine(key, r){
+  if (!isObj(r) || typeof r.label !== 'string' || !r.label || !isObj(r.v) || key.indexOf('zz_') === 0) return null;
+  const v = Object.keys(r.v).filter(m => YM_OK.test(m)).sort().map(m => ({ from: m, amt: r.v[m] === 'stop' ? null : num2(r.v[m]) })).filter(x => x.amt === null || !isNaN(x.amt));
+  if (!v.length) return null;
+  const t = isObj(r.t) ? Object.keys(r.t).filter(m => YM_OK.test(m)).sort().map(m => ({ from: m, on: r.t[m] === true })) : [];
+  const group = Math.min(GROUPS.length - 1, Math.max(0, Math.round(num2(r.group)) || 0)), fund = r.type === 'fund';
+  return { key, label: r.label, group, fund, v, t, order: num2(r.order) || 0, pretax: r.pretax === true,
+    bucket: SPLIT.some(s => s.k === r.bucket) ? r.bucket : 'spending',
+    start: fund ? num2(r.start) || 0 : 0, anchor: fund ? (YM_OK.test(r.anchor) ? r.anchor : v[0].from) : '', fundFrom: fund && YM_OK.test(r.fundFrom) ? r.fundFrom : '' };
+}
+// Until the plan has been loaded, the app runs on the built-in 2026 list.
+const BUILT_IN = CATEGORIES.map((c, i) => c.type === 'pool'
+  ? { key:c.key, label:c.label, group:0, fund:true, v:[{from:'2000-01',amt:c.monthlyContribution}], t:[], order:i, bucket:'spending', start:c.startingBalance, anchor:c.poolAnchorYM, fundFrom:'' }
+  : { key:c.key, label:c.label, group:0, fund:false, v:[{from:'2000-01',amt:c.budget}], t:[], order:i, bucket:'spending', start:0, anchor:'', fundFrom:'' });
+let linesMemo = { rev: -1, list: [] };
+function hasPlan(){ return Object.keys(books.lines).length > 0; }
+function allLines(){
+  if (linesMemo.rev !== booksRev) {
+    const list = Object.keys(books.lines).map(k => normalizeLine(k, books.lines[k])).filter(Boolean).sort((a,b) => a.group - b.group || a.order - b.order || (a.key < b.key ? -1 : 1));
+    linesMemo = { rev: booksRev, list: list.length ? list : BUILT_IN };
+  }
+  return linesMemo.list;
+}
+function lineFor(key){ return allLines().find(l => l.key === key) || null; }
+function catLabel(key){ const l = lineFor(key); if (l) return l.label; const c = ALL_CATEGORIES.find(x => x.key === key); return c ? c.label : 'Other'; }
+function amtAt(l, ym){ let r = null; l.v.forEach(x => { if (x.from <= ym) r = x.amt; }); return r; }
+function trackedAt(l, ym){ let on = true; l.t.forEach(x => { if (x.from <= ym) on = x.on; }); return on; }
+// A line can become a sinking fund part way through its life (fundFrom).
+function isFund(l, ym){ return l.fund && !(l.fundFrom && ym < l.fundFrom); }
+function sum(list, f){ return list.reduce((s, x) => s + f(x), 0); }
+function yearMonths(y){ return MONTH_SHORT.map((_, i) => `${y}-${String(i+1).padStart(2,'0')}`); }
+function ymAdd(ym, n){ const t = +ym.slice(0,4) * 12 + +ym.slice(5) - 1 + n; return `${Math.floor(t/12)}-${String(t % 12 + 1).padStart(2,'0')}`; }
+function ymName(ym){ return `${MONTH_NAMES[+ym.slice(5) - 1]} ${ym.slice(0,4)}`; }
+let spentMemo = { of: null, map: {} };
+function spentIn(key, ym){
+  if (spentMemo.of !== expenses) { const map = {}; expenses.forEach(e => { const k = e.category + '|' + e.date.slice(0,7); map[k] = (map[k] || 0) + e.amount; }); spentMemo = { of: expenses, map }; }
+  return spentMemo.map[key + '|' + ym] || 0;
+}
+const lineBudget = (l, ym) => trackedAt(l, ym) ? amtAt(l, ym) || 0 : 0;
+const lineSpent = (l, ym) => trackedAt(l, ym) ? spentIn(l.key, ym) : 0;
+const inMonth = (l, ym) => trackedAt(l, ym) && (amtAt(l, ym) !== null || spentIn(l.key, ym) > 0);
+const monthBudget = ym => sum(allLines(), l => isFund(l, ym) ? 0 : lineBudget(l, ym));
+const monthSpent = ym => sum(allLines(), l => isFund(l, ym) ? 0 : lineSpent(l, ym));
+// The header and the Year tab's month bars have always counted entries under
+// the old "Personal Spending" category too, so 2026 keeps adding up the same.
+const monthSpentAll = ym => monthSpent(ym) + sum(expenses.filter(e => e.date.startsWith(ym) && !lineFor(e.category)), e => e.amount);
+function fundAdded(l, ym){ return isFund(l, ym) && ym >= l.anchor ? amtAt(l, ym) || 0 : 0; }
+function fundBalance(l, ym){
+  let b = l.start;
+  for (let m = l.anchor; m <= ym; m = ymAdd(m, 1)) b += fundAdded(l, m);
+  return b - sum(expenses.filter(e => { const m = e.date.slice(0,7); return e.category === l.key && m <= ym && (!l.fundFrom || m >= l.fundFrom); }), e => e.amount);
+}
+
+// ---------- income and the tax estimate ----------
+// Married filing jointly. Brackets are public tax law, by the year they start.
+const BRACKETS = { 2027: [[25600,.10],[104050,.12],[218250,.22],[416650,.24],[529100,.32],[793650,.35],[Infinity,.37]] };
+const SS_CAP = { 2027: 192300 };
+const TAX_FIELDS = [['state','Indiana rate %'],['county','County rate %'],['std','Standard deduction'],['charity','Charitable deduction'],['exempt','Indiana exemptions'],['credit','Child tax credit']];
+function newestBy(table, y){ const ks = Object.keys(table).map(Number).sort((a,b) => a - b); let r = ks[0]; ks.forEach(k => { if (k <= y) r = k; }); return { year: r, value: table[r] }; }
+function incomeFor(y){
+  return Object.keys(books.income).filter(id => id.indexOf('zz_') !== 0).map(id => { const r = books.income[id]; let amt = null;
+    if (isObj(r.y)) Object.keys(r.y).sort().forEach(k => { const n = num2(r.y[k]); if (/^y\d{4}$/.test(k) && +k.slice(1) <= y && !isNaN(n)) amt = n; });
+    return { id, label: String(r.label || 'Income'), wage: r.wage !== false, match: num2(r.match) || 0, order: num2(r.order) || 0, amt }; }).filter(i => i.amt !== null).sort((a,b) => a.order - b.order);
+}
+function taxFor(y){
+  let r = {}; Object.keys(books.tax).filter(k => /^y\d{4}$/.test(k)).sort().forEach(k => { if (+k.slice(1) <= y) r = books.tax[k]; });
+  const out = {}; TAX_FIELDS.forEach(([k]) => { out[k] = num2(r[k]) || 0; }); return out;
+}
+function taxes(y, ym){
+  const inc = incomeFor(y); if (!inc.length) return null;
+  const R = x => Math.round(x * 100) / 100, T = taxFor(y), br = newestBy(BRACKETS, y), cap = newestBy(SS_CAP, y).value;
+  const gross = sum(inc, i => i.amt), wages = inc.filter(i => i.wage), self = gross - sum(wages, i => i.amt);
+  const pretax = sum(allLines().filter(l => l.pretax), l => (amtAt(l, ym) || 0) * 12);
+  const se = R(self * .9235 * .153), agi = gross - pretax - se / 2;
+  let t = Math.max(0, agi - T.std - T.charity - R(.2 * (self - se / 2))), fed = 0, lo = 0;
+  br.value.forEach(([hi, r]) => { if (t > lo) fed += (Math.min(t, hi) - lo) * r; lo = hi; });
+  fed = Math.max(0, R(fed) - T.credit);
+  const fica = R(sum(wages, i => .062 * Math.min(i.amt, cap) + .0145 * i.amt)), local = Math.max(0, agi - T.exempt);
+  const state = R(local * T.state / 100), county = R(local * T.county / 100);
+  return { inc, T, gross, fed, fica, se, state, county, net: gross - fed - fica - se - state - county, ratesOf: br.year, match: sum(inc, i => i.amt * i.match / 100) / 12 };
+}
+
+// ---------- reading net worth ----------
+function accountList(){ return Object.keys(books.accounts).filter(id => id.indexOf('zz_') !== 0).map(id => ({ id, g: NW_PARTS.some(p => p.k === books.accounts[id].g) ? books.accounts[id].g : 'cash', label: String(books.accounts[id].label || 'Account'), order: num2(books.accounts[id].order) || 0, off: books.accounts[id].off === true })).sort((a,b) => a.order - b.order); }
+function checkList(){
+  return Object.keys(books.checks).filter(id => id.indexOf('zz_') !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(books.checks[id].date || '')).map(id => { const r = books.checks[id], c = { id, date: r.date, note: String(r.note || ''), accts: isObj(r.accts) ? r.accts : null }; NW_PARTS.forEach(p => { c[p.k] = num2(r[p.k]) || 0; }); return c; }).sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+}
+const worthOf = c => sum(NW_PARTS, p => c[p.k]);
+const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+
 // ---------- cloud sync (Firebase Realtime Database REST) ----------
 function setSyncStatus(status){
   syncStatus = status;
-  const n = pending.length;
+  const n = waitingCount();
   const dot = document.getElementById('syncDot');
   const text = document.getElementById('syncText');
   const banner = document.getElementById('banner');
@@ -576,7 +849,7 @@ async function syncOnce(opts){
       return false;
     }
     setSyncStatus(e && (e.status === 401 || e.status === 403) ? 'refused' : 'offline');
-    if (opts.userAsked) showToast(pending.length ? "Couldn't reach the shared budget — your changes are kept on this phone" : "Couldn't reach the shared budget — showing this phone's copy");
+    if (opts.userAsked) showToast(waitingCount() ? "Couldn't reach the shared budget — your changes are kept on this phone" : "Couldn't reach the shared budget — showing this phone's copy");
     return false;
   }
   const cloud = objectToArray(data);
@@ -592,7 +865,16 @@ async function syncOnce(opts){
   }
   expenses = withPending(cloud);
   cacheLocal();
-  setSyncStatus(pending.length ? 'syncing' : 'synced');
+  let extra;
+  try { extra = await syncBooks(); } catch (e) {
+    setSyncStatus('signedout');
+    showSignIn("This phone's sign-in has run out. Sign in again to keep syncing. Nothing on this phone was lost.");
+    refreshView();
+    return false;
+  }
+  // The entries are in. Budget and net worth changes still waiting show as such.
+  if (booksWaiting() && extra !== 'ok') { setSyncStatus(extra); refreshView(); return false; }
+  setSyncStatus(waitingCount() ? 'syncing' : 'synced');
   if (sent && hadTrouble) showToast(`Sent ${sent} saved ${changesWord(sent)} to the shared budget`);
   refreshView();
   return true;
@@ -619,11 +901,11 @@ function openModal({title, text, confirmLabel, onConfirm, tone}){
 
 // ---------- reusable budget bar ----------
 function budgetBarHTML(label, spent, budget, clickable, jumpAttr){
-  const over = spent > budget;
+  const over = spent > budget + .004;
   const trackMax = Math.max(spent, budget, 1);
   const fillPct = Math.min(100, Math.round(spent / trackMax * 100));
   const markerPct = Math.min(100, Math.round(budget / trackMax * 100));
-  const deltaText = over ? `${formatMoney(spent - budget)} over budget` : `${formatMoney(budget - spent)} left`;
+  const deltaText = over ? `${formatMoney(spent - budget)} over budget` : `${money(budget - spent)} left`;
   return `
     <div class="bar-row${clickable ? ' clickable' : ''}"${jumpAttr ? ` ${jumpAttr}` : ''}>
       <div class="bar-row-top">
@@ -638,37 +920,16 @@ function budgetBarHTML(label, spent, budget, clickable, jumpAttr){
     </div>`;
 }
 
-// ---------- savings pool card (Car / House Maintenance) ----------
-function poolCardHTML(cat, spent, contribution, balanceEnd){
-  const net = contribution - spent;
-  const netText = net >= 0 ? `${formatMoney(net)} added to savings` : `${formatMoney(Math.abs(net))} drawn from savings`;
-  return `
-    <div class="pool-row">
-      <div class="pool-row-top">
-        <span class="pool-label">${cat.label}</span>
-        <span class="pool-balance mono">${formatMoney(balanceEnd)}</span>
-      </div>
-      <div class="pool-detail">
-        <span>${contribution > 0 ? `+${formatMoney(contribution)} added` : 'not started yet'}</span>
-        <span>${formatMoney(spent)} spent</span>
-      </div>
-      <div class="pool-net">${netText}</div>
-    </div>`;
-}
-
 // ---------- masthead ----------
 function renderMasthead(){
-  const now = new Date();
-  const ym = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-  const total = expenses.filter(e => e.date.startsWith(ym) && !isPoolCategory(e.category)).reduce((s,e) => s + e.amount, 0);
-  const over = total > TOTAL_MONTHLY_BUDGET;
-  document.getElementById('mastheadPeriod').textContent = `${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`;
+  const ym = currentYM(), total = monthSpentAll(ym), budget = monthBudget(ym), over = total > budget + .004;
+  document.getElementById('mastheadPeriod').textContent = ymName(ym);
   const totalEl = document.getElementById('mastheadTotal');
   totalEl.textContent = formatMoney(total);
   totalEl.classList.toggle('over', over);
   document.getElementById('mastheadSub').textContent = over
-    ? `${formatMoney(total - TOTAL_MONTHLY_BUDGET)} over this month's ${formatMoney(TOTAL_MONTHLY_BUDGET)} budget`
-    : `${formatMoney(TOTAL_MONTHLY_BUDGET - total)} left of ${formatMoney(TOTAL_MONTHLY_BUDGET)} budget this month`;
+    ? `${formatMoney(total - budget)} over this month's ${formatMoney(budget)} budget`
+    : `${money(budget - total)} left of ${formatMoney(budget)} budget this month`;
 }
 
 // ---------- LOG tab ----------
@@ -682,7 +943,7 @@ function loadDraft(){
     if (d && typeof d === 'object') {
       const out = blankDraft();
       if (typeof d.amount === 'string') out.amount = d.amount;
-      if (CATEGORIES.some(c => c.key === d.category)) out.category = d.category;
+      if (typeof d.category === 'string') out.category = d.category;
       if (typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date)) out.date = d.date;
       if (typeof d.note === 'string') out.note = d.note;
       return out;
@@ -694,7 +955,6 @@ let draft = loadDraft();
 function saveDraft(){ try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch(e){} }
 
 function renderLog(){
-  const options = CATEGORIES.map(c => `<option value="${c.key}">${c.label}</option>`).join('');
   return `
     <div class="card" id="logForm">
       <label class="field-label" for="amountInput">Amount</label>
@@ -703,7 +963,7 @@ function renderLog(){
         <input type="number" id="amountInput" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
       </div>
       <label class="field-label" for="categorySelect">Category</label>
-      <select id="categorySelect">${options}</select>
+      <select id="categorySelect"></select>
       <div class="cat-hint" id="catHint"></div>
       <label class="field-label" for="dateInput">Date</label>
       <input type="date" id="dateInput">
@@ -719,32 +979,25 @@ function renderLog(){
 function todayListHTML(){
   const t = todayISO();
   const todaysEntries = expenses.filter(e => e.date === t).sort((a,b) => b.createdAt - a.createdAt);
-  return todaysEntries.length ? todaysEntries.map(e => lineItemHTML(e, true)).join('') :
+  return todaysEntries.length ? todaysEntries.map(e => entryHTML(e)).join('') :
     `<div class="empty-state">Nothing logged today yet.<br>Add your first expense above.</div>`;
 }
 
-function lineItemHTML(e, showDelete){
-  const c = catInfo(e.category);
-  return `
-    <div class="line-item">
-      <span class="line-text"><span class="line-label">${c.label}</span>${e.note ? `<span class="line-note">${escapeHTML(e.note)}</span>` : ''}</span>
-      ${isWaiting(e.id) ? '<span class="line-pending">not sent yet</span>' : ''}
-      <span class="line-amount mono">${formatMoney(e.amount)}</span>
-      ${showDelete ? `<button class="del-btn" data-del="${e.id}" aria-label="Remove">&times;</button>` : ''}
-    </div>`;
+// The categories you track in the month of the date that's picked.
+function logMonth(){ const d = document.getElementById('dateInput').value; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0,7) : currentYM(); }
+function fillCategories(){
+  const ym = logMonth(), el = document.getElementById('categorySelect'), list = allLines().filter(l => trackedAt(l, ym) && amtAt(l, ym) !== null);
+  const opts = ls => ls.map(l => `<option value="${l.key}">${esc(l.label)}</option>`).join('');
+  const html = hasPlan() ? GROUPS.map((g, i) => { const ls = list.filter(l => l.group === i); return ls.length ? `<optgroup label="${esc(g)}">${opts(ls)}</optgroup>` : ''; }).join('') : opts(list);
+  if (el._html !== html) { el.innerHTML = html; el._html = html; }
+  el.value = list.some(l => l.key === draft.category) ? draft.category : (list.some(l => l.key === 'groceries') ? 'groceries' : (list[0] || {}).key || '');
+  updateCatHint();
 }
-
 function updateCatHint(){
-  const key = document.getElementById('categorySelect').value;
-  const c = catInfo(key);
-  const nowYm = currentYM();
-  if (c.type === 'pool'){
-    const balance = poolBalanceThrough(c, nowYm);
-    document.getElementById('catHint').textContent = `${c.label} pool: ${formatMoney(balance)} available`;
-  } else {
-    const spent = expenses.filter(e => e.category === key && e.date.startsWith(nowYm)).reduce((s,e) => s + e.amount, 0);
-    document.getElementById('catHint').textContent = `${c.label}: ${formatMoney(spent)} of ${formatMoney(c.budget)} spent this month`;
-  }
+  const l = lineFor(document.getElementById('categorySelect').value), ym = logMonth(), hint = document.getElementById('catHint');
+  if (!l) hint.textContent = 'Nothing is switched on to track. Turn something on in Budget.';
+  else if (isFund(l, ym)) hint.textContent = `${l.label}: ${money(fundBalance(l, ym))} available`;
+  else hint.textContent = `${l.label}: ${formatMoney(spentIn(l.key, ym))} of ${formatMoney(amtAt(l, ym) || 0)} spent ${ym === currentYM() ? 'this month' : 'in ' + ymName(ym)}`;
 }
 
 function attachLogHandlers(){
@@ -753,14 +1006,13 @@ function attachLogHandlers(){
   const dateEl = document.getElementById('dateInput');
   const noteEl = document.getElementById('noteInput');
   amountEl.value = draft.amount;
-  catEl.value = draft.category;
   dateEl.value = draft.date || todayISO();
   noteEl.value = draft.note;
   amountEl.oninput = () => { draft.amount = amountEl.value; amountEl.style.borderColor = ''; saveDraft(); };
   catEl.onchange = () => { draft.category = catEl.value; saveDraft(); updateCatHint(); };
-  dateEl.oninput = dateEl.onchange = () => { draft.date = dateEl.value || null; saveDraft(); };
+  dateEl.oninput = dateEl.onchange = () => { draft.date = dateEl.value || null; saveDraft(); fillCategories(); };
   noteEl.oninput = () => { draft.note = noteEl.value; saveDraft(); };
-  updateCatHint();
+  fillCategories();
   document.getElementById('addBtn').onclick = async () => {
     const amount = parseFloat(amountEl.value);
     const category = catEl.value;
@@ -771,12 +1023,13 @@ function attachLogHandlers(){
       showToast('Enter an amount greater than $0');
       return;
     }
+    if (!category) { showToast('Turn on something to track in Budget first'); return; }
     const exp = { id: 'e' + Date.now() + Math.random().toString(36).slice(2,7), amount, category, date, note, createdAt: Date.now() };
     queuePut(exp);                       // saved on this phone before anything else
     expenses = withPending(expenses);
     cacheLocal();
     draft = blankDraft(); saveDraft();
-    amountEl.value = ''; catEl.value = draft.category; dateEl.value = todayISO(); noteEl.value = '';
+    amountEl.value = ''; dateEl.value = todayISO(); noteEl.value = ''; fillCategories();
     refreshView(true);
     showToast('Added to ledger');
     if (await sync() === false) showToast(notSentNote('Saved'));
@@ -805,149 +1058,327 @@ function attachDeleteHandlers(){
   });
 }
 
-// ---------- MONTH tab ----------
-function renderMonth(){
-  const { y, m } = monthCursor;
-  const ym = `${y}-${String(m+1).padStart(2,'0')}`;
-  const entries = expenses.filter(e => e.date.startsWith(ym)).sort((a,b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
+// ---------- small helpers for the screens ----------
+const $ = id => document.getElementById(id);
+const newId = p => p + Date.now() + Math.random().toString(36).slice(2,7);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cents = n => Math.round(n * 100) / 100 || 0;
+const money = n => formatMoney(cents(n));
+const dollars = n => { const r = Math.round(n) || 0; return (r < 0 ? '-$' : '$') + Math.abs(r).toLocaleString('en-US'); };
+const signed = n => (Math.round(n) >= 0 ? '+' : '') + dollars(n);
+const longDate = d => `${formatShortDate(d)}, ${d.slice(0,4)}`;
+function parseMoney(s){ s = String(s).replace(/[$,%\s]/g,''); return s === '' || !isFinite(s) ? NaN : cents(+s); }
+const segHTML = (id, opts, cur) => `<div class="seg">${opts.map(([v,l]) => `<button data-seg="${id}:${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
+const navHTML = (id, title) => `<div class="nav-row"><button class="nav-btn" data-nav="${id}:-1" aria-label="Previous">&lsaquo;</button><span class="nav-title">${title}</span><button class="nav-btn" data-nav="${id}:1" aria-label="Next">&rsaquo;</button></div>`;
+const kv = (l, v, sub, cls) => `<div class="kv${cls ? ' ' + cls : ''}"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><span class="mono">${v}</span></div>`;
 
-  const byCat = {};
-  entries.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + e.amount; });
+// A form in a pop-up. Only Cancel or Save closes it, so a stray tap can't
+// throw away what's been typed.
+function openForm(title, html, okLabel){
+  $('modalRoot').innerHTML = `<div class="modal-overlay form"><div class="modal-box" role="dialog" aria-modal="true"><div class="modal-title">${title}</div>${html}<div class="signin-error" id="mErr" role="alert"></div><div class="modal-actions"><button class="modal-cancel" id="mCancel">Cancel</button><button class="modal-confirm safe" id="mOk">${okLabel}</button></div><div id="mExtra"></div></div></div>`;
+  $('mCancel').onclick = closeForm;
+}
+function closeForm(){ $('modalRoot').innerHTML = ''; }
+const formErr = m => { $('mErr').textContent = m; };
 
-  const budgetCats = CATEGORIES.filter(c => c.type === 'budget');
-  const poolCats = CATEGORIES.filter(c => c.type === 'pool');
-  const total = budgetCats.reduce((s,c) => s + (byCat[c.key] || 0), 0);
+// Shown on Budget, Net worth and Data until the setup file has been loaded.
+function notReadyHTML(what){
+  if (needsSignIn()) return `<div class="card"><div class="chart-title">Sign in first</div><div class="sub">${what} is only shown on a signed-in phone.</div></div>`;
+  if (booksState === 'refused') return `<div class="card"><div class="chart-title">One step left in Firebase</div><div class="sub">The database rules don't cover ${what.toLowerCase()} yet. Paste the new rules in Firebase, then tap &#8635; at the top. Your entries keep syncing as normal.</div></div>`;
+  if (booksState !== 'ok') return `<div class="card"><div class="chart-title">Waiting for the shared budget</div><div class="sub">This phone needs to be online once to load ${what.toLowerCase()}.</div></div>`;
+  return `<div class="card"><div class="chart-title">Load your setup file</div><div class="sub">Pick the setup file once, on one phone or computer. The other one gets it by itself.</div><button class="add-btn" id="loadSetup">Choose file</button></div>`;
+}
 
-  const catHTML = budgetCats.map(c => budgetBarHTML(c.label, byCat[c.key] || 0, c.budget)).join('');
-  const poolHTML = poolCats.map(c => {
-    const spent = byCat[c.key] || 0;
-    const contribution = poolContributionForMonth(c, ym);
-    const balanceEnd = poolBalanceThrough(c, ym);
-    return poolCardHTML(c, spent, contribution, balanceEnd);
-  }).join('');
-
-  const entriesHTML = entries.length ? entries.map(e => `
+// ---------- TRACK tab ----------
+let trackView = 'month';
+function renderTrack(){
+  const seg = segHTML('view', [['month','Month'],['year','Year']], trackView);
+  return seg + (trackView === 'month' ? renderMonth() : renderYear());
+}
+function entryHTML(e, dated){
+  return `
     <div class="line-item">
-      <span class="line-date">${formatShortDate(e.date)}</span>
-      <span class="line-text"><span class="line-label">${catInfo(e.category).label}</span></span>
+      ${dated ? `<span class="line-date">${formatShortDate(e.date)}</span>` : ''}
+      <span class="line-text"><span class="line-label">${esc(catLabel(e.category))}</span>${e.note ? `<span class="line-note">${esc(e.note)}</span>` : ''}</span>
       ${isWaiting(e.id) ? '<span class="line-pending">not sent yet</span>' : ''}
       <span class="line-amount mono">${formatMoney(e.amount)}</span>
       <button class="del-btn" data-del="${e.id}" aria-label="Remove">&times;</button>
-    </div>`).join('') : `<div class="empty-state">No entries yet.</div>`;
-
+    </div>`;
+}
+function renderMonth(){
+  const ym = `${monthCursor.y}-${String(monthCursor.m+1).padStart(2,'0')}`, shown = allLines().filter(l => inMonth(l, ym) && !isFund(l, ym)), funds = fundsIn(ym);
+  const entries = expenses.filter(e => e.date.startsWith(ym)).sort((a,b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
+  const off = sum(allLines().filter(l => !trackedAt(l, ym) && !isFund(l, ym)), l => amtAt(l, ym) || 0);
   return `
-    <div class="card">
-      <div class="nav-row">
-        <button class="nav-btn" id="monthPrev">&lsaquo;</button>
-        <span class="nav-title">${MONTH_NAMES[m]} ${y}</span>
-        <button class="nav-btn" id="monthNext">&rsaquo;</button>
-      </div>
-      ${budgetBarHTML('Total spent', total, TOTAL_MONTHLY_BUDGET)}
-    </div>
+    <div class="card">${navHTML('month', ymName(ym))}${budgetBarHTML('Total spent', monthSpent(ym), monthBudget(ym))}</div>
     <div class="section-title">By category vs. budget</div>
-    <div class="card">${catHTML}</div>
-    <div class="section-title">Savings pools</div>
-    <div class="card">${poolHTML}</div>
+    <div class="card">${shown.map(l => budgetBarHTML(esc(l.label), spentIn(l.key, ym), amtAt(l, ym) || 0)).join('') || '<div class="empty-state">Nothing tracked this month.</div>'}</div>
+    ${funds.length ? `<div class="card"><button class="bline" data-funds="${ym}"><span class="line-text"><span class="line-label">Sinking funds</span><span class="line-note">Spent this month, not in the total above</span></span><span class="mono">${money(sum(funds, l => spentIn(l.key, ym)))}</span><span class="chev">&rsaquo;</span></button></div>` : ''}
+    ${off > 0 ? `<div class="card">${kv('Not tracked', money(off), "In the budget, but you don't log it")}</div>` : ''}
     <div class="section-title">Entries</div>
-    <div class="card">${entriesHTML}</div>
-  `;
+    <div class="card">${entries.length ? entries.map(e => entryHTML(e, true)).join('') : '<div class="empty-state">No entries yet.</div>'}</div>`;
 }
-
-function attachMonthHandlers(){
-  document.getElementById('monthPrev').onclick = () => {
-    monthCursor.m--; if (monthCursor.m < 0) { monthCursor.m = 11; monthCursor.y--; }
-    render();
-  };
-  document.getElementById('monthNext').onclick = () => {
-    monthCursor.m++; if (monthCursor.m > 11) { monthCursor.m = 0; monthCursor.y++; }
-    render();
-  };
-  attachDeleteHandlers();
-}
-
-// ---------- YEAR tab ----------
 function renderYear(){
-  const y = yearCursor;
-  const entries = expenses.filter(e => e.date.startsWith(String(y)));
-  const budgetCats = CATEGORIES.filter(c => c.type === 'budget');
-  const poolCats = CATEGORIES.filter(c => c.type === 'pool');
-  const annualBudget = TOTAL_MONTHLY_BUDGET * 12;
-
-  const byCat = {};
-  entries.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + e.amount; });
-  const total = budgetCats.reduce((s,c) => s + (byCat[c.key] || 0), 0);
-
-  const byMonth = new Array(12).fill(0);
-  entries.forEach(e => {
-    if (isPoolCategory(e.category)) return;
-    const mo = parseInt(e.date.slice(5,7),10) - 1;
-    byMonth[mo] += e.amount;
-  });
-
-  const monthHTML = byMonth.map((amt, i) =>
-    budgetBarHTML(MONTH_SHORT[i], amt, TOTAL_MONTHLY_BUDGET, true, `data-jump-month="${i}"`)
-  ).join('');
-
-  const catHTML = budgetCats.map(c => budgetBarHTML(c.label, byCat[c.key] || 0, c.budget * 12)).join('');
-
-  // Pool balance "as of": today for the current year, Dec 31 for a past year, year-end projection for a future year
-  const thisYear = now().getFullYear();
-  const ymEnd = y < thisYear ? `${y}-12` : (y === thisYear ? currentYM() : `${y}-12`);
-  const ymPrevEnd = `${y-1}-12`;
-  const poolHTML = poolCats.map(c => {
-    const spent = byCat[c.key] || 0;
-    const contribution = poolContributionsThrough(c, ymEnd) - poolContributionsThrough(c, ymPrevEnd);
-    const balanceEnd = poolBalanceThrough(c, ymEnd);
-    return poolCardHTML(c, spent, contribution, balanceEnd);
-  }).join('');
-  const poolNote = yearCursor > thisYear
-    ? 'Balances for a future year are a projection based on your monthly contributions.'
-    : 'Balance shown is as of today.';
-
+  const y = yearCursor, ms = yearMonths(y), Y = f => sum(ms, f);
+  const plain = allLines().filter(l => ms.some(m => inMonth(l, m) && !isFund(l, m)));
   return `
-    <div class="card">
-      <div class="nav-row">
-        <button class="nav-btn" id="yearPrev">&lsaquo;</button>
-        <span class="nav-title">${y}</span>
-        <button class="nav-btn" id="yearNext">&rsaquo;</button>
-      </div>
-      ${budgetBarHTML('Total spent this year', total, annualBudget)}
-    </div>
+    <div class="card">${navHTML('year', y)}${budgetBarHTML('Total spent this year', Y(monthSpent), Y(monthBudget))}</div>
     <div class="section-title">By month</div>
-    <div class="section-sub">Tap a month to open it. The line marks the ${formatMoney(TOTAL_MONTHLY_BUDGET)} monthly budget.</div>
-    <div class="card">${monthHTML}</div>
+    <div class="section-sub">Tap a month to open it. The line marks that month's budget.</div>
+    <div class="card">${ms.map((m, i) => budgetBarHTML(MONTH_SHORT[i], monthSpentAll(m), monthBudget(m), true, `data-jump-month="${i}" role="button" tabindex="0"`)).join('')}</div>
     <div class="section-title">By category vs. annual budget</div>
-    <div class="card">${catHTML}</div>
-    <div class="section-title">Savings pools</div>
-    <div class="section-sub">${poolNote}</div>
-    <div class="card">${poolHTML}</div>
-  `;
+    <div class="card">${plain.map(l => budgetBarHTML(esc(l.label), Y(m => isFund(l, m) ? 0 : lineSpent(l, m)), Y(m => isFund(l, m) ? 0 : lineBudget(l, m)))).join('')}</div>`;
 }
 
-function attachYearHandlers(){
-  document.getElementById('yearPrev').onclick = () => { yearCursor--; render(); };
-  document.getElementById('yearNext').onclick = () => { yearCursor++; render(); };
-  document.querySelectorAll('[data-jump-month]').forEach(row => {
-    row.onclick = () => {
-      monthCursor = { y: yearCursor, m: parseInt(row.getAttribute('data-jump-month'), 10) };
-      activeTab = 'month';
-      render();
+// ---------- FUNDS tab ----------
+// Every sinking fund, whether or not its Track switch is on. You log what you
+// spend from them on the Log tab like anything else.
+let fundMonth = null;            // null = this month
+function fundsIn(ym){ return allLines().filter(l => isFund(l, ym) && ym >= l.anchor && (amtAt(l, ym) !== null || spentIn(l.key, ym) > 0 || Math.abs(fundBalance(l, ym)) > .004)); }
+function renderFunds(){
+  const ym = fundMonth || currentYM(), y = ym.slice(0,4), list = fundsIn(ym), upTo = yearMonths(y).filter(m => m <= ym);
+  const later = allLines().filter(l => l.fund && l.anchor > ym && l.v.some(v => v.amt !== null && v.from >= l.anchor));
+  const added = sum(list, l => fundAdded(l, ym)), spent = sum(list, l => spentIn(l.key, ym));
+  const edit = l => books.lines[l.key] ? `<button class="account-btn" data-line="${l.key}">Change amount or balance</button>` : '';
+  return `
+    <div class="card">${navHTML('fund', ymName(ym))}<div class="sub">${ym > currentYM() ? 'In all your funds by the end of the month, if nothing else is spent' : ym === currentYM() ? 'In all your funds' : 'In all your funds at the end of the month'}</div><div class="big mono">${money(sum(list, l => fundBalance(l, ym)))}</div><div class="sub">${money(added)} added, ${money(spent)} spent this month</div></div>
+    <div class="section-title">Your funds</div><div class="section-sub">Tap one to see what's been spent from it.</div>
+    <div class="card">${list.map(l => {
+      const es = expenses.filter(e => e.category === l.key && e.date.slice(0,7) <= ym && e.date.startsWith(y) && (!l.fundFrom || e.date.slice(0,7) >= l.fundFrom)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt), bal = fundBalance(l, ym);
+      return `<details class="hist" data-hist="fund_${l.key}" data-fund="${l.key}"><summary><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">+${money(fundAdded(l, ym))} this month${spentIn(l.key, ym) > 0 ? `, ${money(spentIn(l.key, ym))} spent` : ''}</span></span><span class="mono${bal < -.004 ? ' warn' : ''}">${money(bal)}</span></summary><div class="hist-body">${kv(`Added in ${y}`, money(sum(upTo, m => fundAdded(l, m))))}${kv(`Spent in ${y}`, money(sum(es, e => e.amount)))}${es.map(e => entryHTML(e, true)).join('')}${edit(l)}</div></details>`; }).join('') || `<div class="empty-state">No sinking funds in ${ymName(ym)}.</div>`}</div>
+    ${later.length ? `<div class="section-title">Starting later</div><div class="card">${later.map(l => { const first = l.v.find(v => v.amt !== null && v.from >= l.anchor) || {}, m = first.from > l.anchor ? first.from : l.anchor; return books.lines[l.key]
+      ? `<button class="bline" data-line="${l.key}" data-line-month="${m}"><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">Starts ${ymName(m)} with ${money(l.start)}</span></span><span class="mono">${money(amtAt(l, m) || 0)}</span><span class="chev">&rsaquo;</span></button>` : ''; }).join('')}</div>` : ''}`;
+}
+
+// ---------- BUDGET tab ----------
+// Late in the year it opens on next year's budget, since that's the one
+// being worked on.
+let budgetYear = openedAt.getFullYear() + (openedAt.getMonth() >= 10 ? 1 : 0);
+function budgetMonth(){ const y = now().getFullYear(); return budgetYear === y ? currentYM() : `${budgetYear}-${budgetYear < y ? '12' : '01'}`; }
+function splitOf(ym){ const r = { spending:0, giving:0, saving:0 }; allLines().forEach(l => { r[l.bucket] += amtAt(l, ym) || 0; }); return r; }
+function splitHTML(ym){
+  const s = splitOf(ym), t = s.spending + s.giving + s.saving; if (!t) return '';
+  return `<div class="split">${SPLIT.filter(x => s[x.k] > 0).map(x => `<i style="flex:${s[x.k]};background:${x.c}"></i>`).join('')}</div>${SPLIT.map(x => `<div class="kv"><span class="dot" style="--c:${x.c}">${x.label}</span><span class="mono">${money(s[x.k])} <span class="of">${(s[x.k] / t * 100).toFixed(1)}%</span></span></div>`).join('')}`;
+}
+function renderBudget(){
+  if (!hasPlan() || needsSignIn()) return notReadyHTML('Your budget');
+  const ym = budgetMonth(), lines = allLines(), total = sum(lines, l => amtAt(l, ym) || 0), T = taxes(budgetYear, ym);
+  let h = `<div class="card">${navHTML('budget', budgetYear)}<div class="sub">Budget for ${ymName(ym)}</div><div class="big mono">${money(total)}</div>`;
+  if (T) { const left = cents(T.net / 12 - total); h += `<div class="sub">${money(T.net / 12)} a month after taxes. <b class="${left < 0 ? 'warn' : ''}">${left < 0 ? money(-left) + ' more than you bring home' : money(left) + ' not assigned yet'}</b></div>`; }
+  h += `</div><div class="section-sub" style="margin-top:12px"><b>Switch on:</b> you can log to it and follow it. <b>Off:</b> it only counts in the budget. Sinking funds always show in Funds.<br>Tap a name or amount to change it.</div>`;
+  GROUPS.forEach((g, i) => {
+    const ls = lines.filter(l => l.group === i && (amtAt(l, ym) !== null || l.v.some(v => v.amt !== null && v.from > ym && v.from.startsWith(String(budgetYear)))));
+    if (!ls.length) return;
+    h += `<div class="group-head"><span class="section-title">${esc(g)}</span><span class="mono">${money(sum(ls, l => amtAt(l, ym) || 0))}</span></div><div class="card">${ls.map(l => {
+      const next = l.v.find(v => v.from > ym && v.from.startsWith(String(budgetYear))), a = amtAt(l, ym), on = trackedAt(l, ym);
+      const sub = [isFund(l, ym) ? 'Sinking fund' : '', next ? (next.amt === null ? `stops in ${ymName(next.from)}` : `${money(next.amt)} from ${ymName(next.from)}`) : ''].filter(Boolean).join(' \u00b7 ');
+      return `<div class="brow"><button class="sw" role="switch" aria-checked="${on}" aria-label="Track ${esc(l.label)}" data-track="${l.key}"><i></i></button><button class="bline" data-line="${l.key}"><span class="line-text"><span class="line-label">${esc(l.label)}</span>${sub ? `<span class="line-note">${sub}</span>` : ''}</span><span class="mono">${a === null ? '\u2014' : money(a)}</span><span class="chev">&rsaquo;</span></button></div>`;
+    }).join('')}</div>`;
+  });
+  h += `<button class="add-line" data-line="">Add a line</button><div class="section-title">Where it goes</div><div class="card">${splitHTML(ym)}</div>`;
+  if (T) h += `<div class="group-head"><span class="section-title">Income &amp; taxes</span><button class="account-btn" id="editIncome">Edit</button></div><div class="card">${T.inc.map(i => kv(esc(i.label), money(i.amt))).join('')}${kv('Total income', money(T.gross), '', 'total')}${kv('Federal', '-' + money(T.fed), 'After deductions and the child credit')}${kv('Social Security &amp; Medicare', '-' + money(T.fica), '7.65% of wages')}${T.se > 0 ? kv('Self-employment', '-' + money(T.se), 'On income that isn\u2019t wages') : ''}${kv('Indiana', '-' + money(T.state), T.T.state + '%')}${kv('County', '-' + money(T.county), T.T.county + '%')}${kv('Left after taxes', money(T.net), (T.net / T.gross * 100).toFixed(1) + '% of pay kept', 'total')}</div><div class="section-sub" style="margin-top:4px">An estimate for married filing jointly at ${T.ratesOf} rates.${T.match > 0 ? ` The employer 401k match (${money(T.match)} a month) isn't counted in the budget.` : ''}</div>`;
+  return h;
+}
+function toggleTrack(key){
+  const l = lineFor(key), ym = budgetMonth(); if (!l || !books.lines[key]) return;
+  const on = !trackedAt(l, ym), raw = books.lines[key];
+  saveToBooks([['lines', key, Object.assign({}, raw, { t: Object.assign({}, raw.t, { [ym]: on }) })]], `${l.label}: ${on ? '' : 'not '}tracked from ${ymName(ym)}`);
+  const b = document.querySelector(`[data-track="${key}"]`); if (b) b.focus({ preventScroll: true });
+}
+function editLine(key, month){
+  const l = key ? lineFor(key) : null, ym = month || budgetMonth(), firstYear = ym.slice(0,4), cur = l ? amtAt(l, ym) : null;
+  if (key && !books.lines[key]) return;
+  let months = ''; for (let i = 0, m = `${firstYear}-01`; i < 24; i++, m = ymAdd(m, 1)) months += `<option value="${m}"${m === ym ? ' selected' : ''}>${ymName(m)}</option>`;
+  openForm(l ? esc(l.label) : 'Add a budget line', `
+    <label class="field-label" for="fName">Name</label><input type="text" id="fName" value="${l ? esc(l.label) : ''}">
+    ${l ? '' : `<label class="field-label" for="fGroup">Section</label><select id="fGroup">${GROUPS.map((g, i) => `<option value="${i}">${esc(g)}</option>`).join('')}</select>
+    <label class="field-label" for="fType">Kind</label><select id="fType"><option value="month">Regular monthly line</option><option value="fund">Sinking fund (builds up)</option></select>`}
+    <label class="field-label" for="fAmt">Amount each month</label><input type="text" id="fAmt" inputmode="decimal" value="${cur === null ? '' : cur.toFixed(2)}">
+    <label class="field-label" for="fFrom">Starting</label><select id="fFrom">${months}</select><div class="cat-hint" id="fHint"></div>
+    <div id="fStartWrap"${l && l.fund ? '' : ' hidden'}><label class="field-label" for="fStart">${l && l.fund ? `Already in the fund when it started (${ymName(l.anchor)})` : 'Already in the fund'}</label><input type="text" id="fStart" inputmode="decimal" value="${(l ? l.start : 0).toFixed(2)}"></div>`, l ? 'Save' : 'Add');
+  const hint = () => { const f = $('fFrom').value, next = l && l.v.find(v => v.from > f);
+    $('fHint').textContent = (f < currentYM() ? 'This also changes months that have already gone by. ' : '') + (next ? `Lasts until ${ymName(next.from)}, which has its own amount${next.amt === null ? '' : ` (${money(next.amt)})`}.` : 'Applies from that month on.'); };
+  hint(); $('fFrom').onchange = hint;
+  if (!l) $('fType').onchange = () => { $('fStartWrap').hidden = $('fType').value !== 'fund'; };
+  $('mOk').onclick = () => {
+    const name = $('fName').value.trim(), from = $('fFrom').value, amt = parseMoney($('fAmt').value), fund = l ? l.fund : $('fType').value === 'fund', start = fund ? parseMoney($('fStart').value) : 0;
+    if (!name) return formErr('Give it a name.');
+    if (!(amt >= 0) && !(l && cur === null && !$('fAmt').value.trim())) return formErr('Enter an amount of $0 or more.');
+    if (isNaN(start)) return formErr('Enter what\u2019s already in the fund, or 0.');
+    let id = key, rec;
+    if (l) {
+      const raw = books.lines[key];
+      rec = Object.assign({}, raw, { label: name });
+      if (fund) rec.start = start;
+      if (!isNaN(amt) && amtAt(l, from) !== amt) rec.v = Object.assign({}, raw.v, { [from]: amt });
+    } else {
+      const group = +$('fGroup').value; id = newId('u');
+      rec = { label: name, group, order: Date.now(), type: fund ? 'fund' : 'month', bucket: group === 0 ? 'giving' : group === GROUPS.length - 1 ? 'saving' : 'spending', v: { [from]: amt } };
+      if (fund) { rec.start = start; rec.anchor = from; }
+    }
+    closeForm(); saveToBooks([['lines', id, rec]], 'Budget saved');
+  };
+  if (l) {
+    $('mExtra').innerHTML = `<div class="modal-extra"><button class="account-btn" id="fStop">Stop this line from the month above</button></div>`;
+    $('fStop').onclick = () => { const f = $('fFrom').value, raw = books.lines[key]; closeForm(); saveToBooks([['lines', key, Object.assign({}, raw, { v: Object.assign({}, raw.v, { [f]: 'stop' }) })]], `${l.label} stops in ${ymName(f)}`); };
+  }
+}
+function editIncome(){
+  const y = budgetYear, inc = incomeFor(y), T = taxFor(y), box = (id, label, v) => `<div class="acct"><label for="${id}">${label}</label><input type="text" inputmode="decimal" id="${id}" value="${v}"></div>`;
+  openForm(`Income &amp; taxes, ${y}`, inc.map((i, n) => box('fI' + n, esc(i.label), i.amt.toFixed(2))).join('') + TAX_FIELDS.map(([k, label]) => box('fT_' + k, label, k === 'state' || k === 'county' ? T[k] : T[k].toFixed(2))).join(''), 'Save');
+  $('mOk').onclick = () => {
+    const a = inc.map((_, n) => parseMoney($('fI' + n).value)), t = {}; TAX_FIELDS.forEach(([k]) => { t[k] = parseMoney($('fT_' + k).value); });
+    if (a.concat(Object.values(t)).some(v => !(v >= 0))) return formErr('Every box needs a number.');
+    const list = inc.map((i, n) => { const raw = books.income[i.id]; return ['income', i.id, Object.assign({}, raw, { y: Object.assign({}, raw.y, { ['y' + y]: a[n] }) })]; });
+    closeForm(); saveToBooks(list.concat([['tax', 'y' + y, t]]), 'Income saved');
+  };
+}
+
+// ---------- NET WORTH tab ----------
+function renderWorth(){
+  if (needsSignIn() || booksState === 'refused' && !checkList().length || !hasPlan() && !checkList().length) return notReadyHTML('Net worth');
+  const c = checkList(), a = c[c.length-1], p = c[c.length-2], f = c[0];
+  if (!a) return `<div class="card"><div class="empty-state">No check-ins yet.</div><button class="add-btn" data-check="">New check-in</button></div>`;
+  const T = worthOf(a), d = daysBetween(f.date, a.date), names = {}; accountList().forEach(x => { names[x.id] = x; });
+  const parts = x => NW_PARTS.map(g => kv(g.label, money(x[g.k]), x.accts ? Object.keys(x.accts).filter(id => names[id] && names[id].g === g.k && num2(x.accts[id])).sort((m, n) => names[m].order - names[n].order).map(id => `${esc(names[id].label)} ${money(num2(x.accts[id]))}`).join('<br>') : '')).join('');
+  return `
+    <div class="card"><div class="sub">Net worth, ${longDate(a.date)}</div><div class="big mono">${money(T)}</div>${p ? `<div class="sub">${signed(T - worthOf(p))} since ${longDate(p.date)}</div>` : ''}<button class="add-btn" data-check="">New check-in</button></div>
+    ${d > 0 ? `<div class="tiles"><div class="tile"><div class="mono">${signed(T - worthOf(f))}</div><div class="sub">since ${longDate(f.date)}</div></div><div class="tile"><div class="mono">${money((T - worthOf(f)) / d)}</div><div class="sub">a day, on average</div></div></div>` : ''}
+    <div class="section-title">What it's made of</div>
+    <div class="card">${NW_PARTS.map(g => kv(g.label, money(a[g.k]), p ? `${signed(a[g.k] - p[g.k])} since last time` : '')).join('')}</div>
+    <div class="section-title">History</div><div class="section-sub">Tap one to see the parts and your note.</div>
+    <div class="card">${c.map((x, i) => [x, c[i-1]]).reverse().map(([x, q]) => `<details class="hist" data-hist="${x.id}"><summary><span class="line-text"><span class="line-label">${longDate(x.date)}</span><span class="line-note">${q ? signed(worthOf(x) - worthOf(q)) : 'Starting point'}</span></span><span class="mono">${money(worthOf(x))}</span></summary><div class="hist-body">${parts(x)}${x.note ? `<div class="sub">${esc(x.note)}</div>` : ''}<button class="account-btn" data-check="${x.id}">Edit</button><button class="account-btn" data-delcheck="${x.id}">Remove</button></div></details>`).join('')}</div>`;
+}
+function checkForm(id){
+  const all = checkList(), old = id ? all.find(c => c.id === id) : null, last = all.filter(c => c.accts).pop();
+  if (id && !old) return;
+  const groupsOnly = !!old && !old.accts, src = old ? old.accts : last && last.accts;
+  let date = old ? old.date : todayISO(), note = old ? old.note : '';
+  let rows = groupsOnly ? NW_PARTS.map(p => ({ id: p.k, g: p.k, label: 'Total', raw: old[p.k].toFixed(2) }))
+    : accountList().filter(a => old ? a.id in old.accts : !a.off).map(a => ({ id: a.id, g: a.g, label: a.label, raw: ((src && num2(src[a.id])) || 0).toFixed(2) }));
+  const removed = [];
+  const read = () => { rows.forEach(r => { const e = $('ac_' + r.id); if (e) r.raw = e.value; }); if ($('cDate')) { date = $('cDate').value; note = $('cNote').value; } };
+  const draw = () => {
+    openForm(old ? 'Edit check-in' : 'New check-in', `${old ? '' : `<div class="sub">Starts with last time's balances. Change what's different.</div>`}
+      <label class="field-label" for="cDate">Date</label><input type="date" id="cDate" value="${date}">
+      ${NW_PARTS.map(g => `<div class="group-head"><span class="section-title">${g.label}</span>${groupsOnly ? '' : `<button class="account-btn" data-addacct="${g.k}">Add account</button>`}</div>${rows.filter(r => r.g === g.k).map(r => `<div class="acct"><label for="ac_${r.id}">${esc(r.label)}</label><input type="text" inputmode="decimal" id="ac_${r.id}" value="${esc(r.raw)}">${old ? '' : `<button class="del-btn" data-rmacct="${r.id}" aria-label="Remove ${esc(r.label)}">&times;</button>`}</div>`).join('')}`).join('')}
+      <label class="field-label" for="cNote">Note <span class="opt">(optional)</span></label><input type="text" id="cNote" value="${esc(note)}"><div class="kv total"><span>Total</span><span class="mono" id="cTotal"></span></div>`, 'Save');
+    const total = () => { read(); const t = sum(rows, r => parseMoney(r.raw)); $('cTotal').textContent = isNaN(t) ? '\u2014' : money(t); };
+    total(); rows.forEach(r => { $('ac_' + r.id).oninput = total; });
+    document.querySelectorAll('[data-addacct]').forEach(b => { b.onclick = () => { read(); addAccount(b.dataset.addacct); }; });
+    document.querySelectorAll('[data-rmacct]').forEach(b => { b.onclick = () => { read(); removed.push(b.dataset.rmacct); rows = rows.filter(r => r.id !== b.dataset.rmacct); draw(); }; });
+    $('mOk').onclick = () => {
+      read(); const bad = rows.find(r => isNaN(parseMoney(r.raw)));
+      if (bad) return formErr(`${bad.label} needs a number.`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return formErr('Pick a date.');
+      if (checkList().some(c => c.date === date && c.id !== id)) return formErr(`There's already a check-in for ${longDate(date)}. Edit that one, or pick another date.`);
+      const rec = { date, note: note.trim(), createdAt: old && num2(books.checks[id].createdAt) || Date.now() };
+      NW_PARTS.forEach(g => { rec[g.k] = cents(sum(rows.filter(r => r.g === g.k), r => parseMoney(r.raw))); });
+      if (!groupsOnly) { rec.accts = {}; rows.forEach(r => { rec.accts[r.id] = parseMoney(r.raw); }); }
+      const list = rows.filter(r => r.isNew).map(r => ['accounts', r.id, { g: r.g, label: r.label, order: Date.now() }]);
+      removed.forEach(rid => { if (books.accounts[rid]) list.push(['accounts', rid, Object.assign({}, books.accounts[rid], { off: true })]); });
+      list.push(['checks', id || newId('c'), rec]);
+      closeForm(); saveToBooks(list, 'Check-in saved');
     };
+  };
+  const addAccount = g => {
+    openForm(`Add to ${NW_PARTS.find(p => p.k === g).label}`, `<div class="sub">A plain name is enough. Leave out account numbers.</div><label class="field-label" for="nName">Name</label><input type="text" id="nName">`, 'Add');
+    $('mCancel').onclick = draw; $('nName').focus();
+    $('mOk').onclick = () => { const n = $('nName').value.trim(); if (!n) return formErr('Give it a name.'); rows.push({ id: newId('a'), g, label: n, raw: '0.00', isNew: true }); draw(); };
+  };
+  draw();
+}
+
+// ---------- DATA tab ----------
+const CW = 360, CH = 200, CL = 44, CR = 8, CT = 10, CB = 24;
+let worthMode = 'total', dataYear = openedAt.getFullYear(), dataCat = 'all', charts = {};
+const axisMoney = v => v >= 1000 ? '$' + (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k' : '$' + v;
+function chartGrid(max){
+  const raw = max / 5 || 1, p = 10 ** Math.floor(Math.log10(raw)), step = [1,2,2.5,5,10].find(k => k * p >= raw * .9999) * p, top = Math.ceil(max / step - 1e-9) * step || step;
+  const y = v => CT + (CH - CT - CB) * (1 - v / top); let svg = '';
+  for (let v = 0; v <= top + step / 1e6; v += step) svg += `<line x1="${CL}" x2="${CW-CR}" y1="${y(v)}" y2="${y(v)}" stroke="#DCE1E8"/><text x="${CL-6}" y="${y(v)+4}" text-anchor="end">${axisMoney(Math.round(v * 100) / 100)}</text>`;
+  return { svg, y };
+}
+function chartHTML(id, svg, points, label){ charts[id] = points; return `<div class="chart" id="${id}"><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${esc(label)}">${svg}<line class="xh" y1="${CT}" y2="${CH-CB}" stroke="#525D6E" visibility="hidden"/></svg><div class="tip"></div></div>`; }
+function worthChart(){
+  const c = checkList(); if (c.length < 2) return '<div class="empty-state">Shows up after two check-ins.</div>';
+  const first = c[0].date, last = c[c.length-1].date, span = daysBetween(first, last), x = d => CL + (CW-CL-CR) * daysBetween(first, d) / span, g = chartGrid(Math.max(1, ...c.map(worthOf))), y = v => g.y(Math.max(0, v)); let s = g.svg;
+  const years = []; for (let Y = +first.slice(0,4) + 1; `${Y}-01-01` <= last; Y++) years.push(Y);
+  const every = Math.ceil(years.length / 5); years.filter((_, i) => i % every === 0).forEach(Y => { const X = x(`${Y}-01-01`); s += `<line x1="${X}" x2="${X}" y1="${CH-CB}" y2="${CH-CB+4}" stroke="#8590A0"/><text x="${Math.min(X, CW-20)}" y="${CH-6}" text-anchor="middle">Jan ${Y}</text>`; });
+  const pt = (d, v) => `${x(d).toFixed(1)},${y(v).toFixed(1)}`;
+  if (worthMode === 'total') { const p = c.map(e => pt(e.date, worthOf(e))), e = p[p.length-1].split(','); s += `<polygon points="${CL},${y(0)} ${p.join(' ')} ${CW-CR},${y(0)}" fill="#1F5F9E" opacity=".1"/><polyline points="${p.join(' ')}" fill="none" stroke="#1F5F9E" stroke-width="2" stroke-linejoin="round"/><circle cx="${e[0]}" cy="${e[1]}" r="4" fill="#1F5F9E" stroke="#fff" stroke-width="2"/>`; }
+  else { const base = c.map(() => 0); ['house','cash','ret','kids'].forEach(k => { const lo = c.map((e, i) => pt(e.date, base[i])); c.forEach((e, i) => { base[i] += e[k]; }); const hi = c.map((e, i) => pt(e.date, base[i])); s += `<polygon points="${lo.join(' ')} ${hi.slice().reverse().join(' ')}" fill="${NW_PARTS.find(p => p.k === k).c}"/>${k === 'kids' ? '' : `<polyline points="${hi.join(' ')}" fill="none" stroke="#fff" stroke-width="2"/>`}`; }); }
+  return chartHTML('chWorth', s, c.map(e => ({ x: x(e.date), h: `<b>${money(worthOf(e))}</b>${longDate(e.date)}${worthMode === 'total' ? '' : NW_PARTS.map(p => `<br>${p.label}: ${dollars(e[p.k])}`).join('')}` })), 'Net worth over time') + (worthMode === 'total' ? '' : `<div class="key">${NW_PARTS.map(p => `<span style="--c:${p.c}">${p.label}</span>`).join('')}</div>`);
+}
+function spendChart(){
+  const ms = yearMonths(dataYear), l = dataCat === 'all' ? null : lineFor(dataCat), S = ms.map(m => l ? lineSpent(l, m) : monthSpent(m)), B = ms.map(m => l ? lineBudget(l, m) : monthBudget(m));
+  const g = chartGrid(Math.max(1, ...S, ...B)), y = g.y, bw = (CW-CL-CR) / 12, w = 16; let s = g.svg;
+  ms.forEach((m, i) => { const cx = CL + bw * (i + .5), h = y(0) - y(S[i]), r = Math.min(4, h), over = S[i] > B[i] + .004;
+    if (h > 0) s += `<path d="M${cx-w/2},${y(0)}v${-(h-r)}q0,${-r} ${r},${-r}h${w-2*r}q${r},0 ${r},${r}v${h-r}z" fill="${over ? '#C2571A' : '#1F5F9E'}"/>`;
+    s += `<line x1="${cx-bw/2+2}" x2="${cx+bw/2-2}" y1="${y(B[i])}" y2="${y(B[i])}" stroke="#16233A" stroke-width="2"/><text x="${cx}" y="${CH-6}" text-anchor="middle">${MONTH_SHORT[i][0]}</text>`; });
+  return chartHTML('chSpend', s, ms.map((m, i) => ({ x: CL + bw * (i + .5), h: `<b>${money(S[i])}</b>${ymName(m)}<br>Budget ${money(B[i])}<br>${S[i] > B[i] + .004 ? money(S[i]-B[i]) + ' over' : money(B[i]-S[i]) + ' left'}` })), 'Spending by month against budget');
+}
+function rowsHTML(rows){ const max = Math.max(1, ...rows.map(r => r[1])); return rows.map(r => `<div class="hbar"><div class="hbar-top"><span>${esc(r[0])}</span><span class="mono">${money(r[1])}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(0, r[1] / max * 100)}%"></div></div></div>`).join(''); }
+function renderData(){
+  charts = {};
+  if (needsSignIn()) return notReadyHTML('Data');
+  const c = checkList(), thisYear = now().getFullYear(), ym = dataYear === thisYear ? currentYM() : `${dataYear}-${dataYear > thisYear ? '01' : '12'}`, lines = allLines(), ms = yearMonths(dataYear);
+  const cats = lines.filter(l => ms.some(m => inMonth(l, m))); if (dataCat !== 'all' && !cats.some(l => l.key === dataCat)) dataCat = 'all';
+  const byGroup = GROUPS.map((g, i) => [g, sum(lines.filter(l => l.group === i), l => amtAt(l, ym) || 0)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+  const funds = lines.filter(l => isFund(l, ym) && ym >= l.anchor && (amtAt(l, ym) !== null || fundBalance(l, ym) > 0)).map(l => [l.label, fundBalance(l, ym)]).sort((a, b) => b[1] - a[1]);
+  const tiles = [...new Set(c.map(x => x.date.slice(0,4)))].map(Y => { const last = c.filter(x => x.date.startsWith(Y)).pop(), prev = c.filter(x => x.date < Y + '-01-01').pop() || c[0]; return last === prev ? '' : `<div class="tile"><div class="mono">${signed(worthOf(last) - worthOf(prev))}</div><div class="sub">${Y}: ${prev.date.startsWith(Y) ? formatShortDate(prev.date) : longDate(prev.date)} to ${formatShortDate(last.date)}</div></div>`; }).join('');
+  return `${c.length ? `<div class="section-title" style="margin-top:4px">Net worth</div>
+    <div class="card"><div class="chart-title">Net worth over time</div>${segHTML('worth', [['total','Total'],['parts','By part']], worthMode)}${worthChart()}</div>
+    ${tiles ? `<div class="tiles">${tiles}</div>` : ''}` : ''}
+    <div class="section-title">Budget</div>
+    <div class="card">${navHTML('data', dataYear)}<div class="chart-title">Spending by month</div><div class="sub" style="margin-bottom:8px">The dark line is that month's budget. Orange is over.</div><select id="dataCat" aria-label="Category"><option value="all">Everything you track</option>${cats.map(l => `<option value="${l.key}"${l.key === dataCat ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select>${spendChart()}</div>
+    ${hasPlan() && byGroup.length ? `<div class="card"><div class="chart-title" style="margin-bottom:12px">Monthly budget by section, ${ymName(ym)}</div>${rowsHTML(byGroup)}</div>` : ''}
+    ${hasPlan() && incomeFor(dataYear).length ? `<div class="card"><div class="chart-title">Spending, giving, saving</div>${splitHTML(ym)}</div>` : ''}
+    ${funds.length ? `<div class="card"><div class="chart-title" style="margin-bottom:12px">Sinking fund balances, ${ymName(ym)}</div>${rowsHTML(funds)}</div>` : ''}`;
+}
+function attachDataHandlers(){
+  if ($('dataCat')) $('dataCat').onchange = () => { dataCat = $('dataCat').value; render(); };
+  Object.keys(charts).forEach(id => {
+    const el = $(id), pts = charts[id], tip = el.querySelector('.tip'), xh = el.querySelector('.xh');
+    const show = e => { const r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * CW, p = pts.reduce((a, b) => Math.abs(b.x - px) < Math.abs(a.x - px) ? b : a), X = p.x / CW * r.width;
+      tip.innerHTML = p.h; tip.style.display = 'block'; const w = tip.offsetWidth; tip.style.left = (X + w + 12 > r.width ? Math.max(0, X - w - 12) : X + 12) + 'px'; xh.setAttribute('x1', p.x); xh.setAttribute('x2', p.x); xh.setAttribute('visibility', 'visible'); };
+    el.onpointermove = show; el.onpointerdown = show; el.onpointerleave = e => { if (e.pointerType === 'mouse') { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); } };
   });
 }
 
 // ---------- main render ----------
+const TABS = { log: renderLog, track: renderTrack, funds: renderFunds, budget: renderBudget, worth: renderWorth, data: renderData };
 let lastViewSig = '';
-function viewSig(){ return todayISO() + '|' + pending.length + '|' + JSON.stringify(expenses); }
-function render(){
+function viewSig(){ return [todayISO(), waitingCount(), booksRev, booksState, needsSignIn(), JSON.stringify(expenses)].join('|'); }
+function render(toTop){
+  const y = window.scrollY, open = Array.from(document.querySelectorAll('[data-hist][open]')).map(d => d.dataset.hist);
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
-  const content = document.getElementById('content');
-  if (activeTab === 'log') { content.innerHTML = renderLog(); attachLogHandlers(); }
-  else if (activeTab === 'month') { content.innerHTML = renderMonth(); attachMonthHandlers(); }
-  else { content.innerHTML = renderYear(); attachYearHandlers(); }
+  document.querySelector('.summary').hidden = activeTab !== 'log';
+  $('content').innerHTML = TABS[activeTab]();
+  if (activeTab === 'log') attachLogHandlers(); else attachDeleteHandlers();
+  if (activeTab === 'data') attachDataHandlers();
+  if ($('loadSetup')) $('loadSetup').onclick = () => $('restoreFile').click();
+  if ($('editIncome')) $('editIncome').onclick = editIncome;
+  document.querySelectorAll('[data-hist]').forEach(d => { if (open.indexOf(d.dataset.hist) !== -1) d.open = true; });
   renderMasthead();
   lastViewSig = viewSig();
+  window.scrollTo(0, toTop === true ? 0 : y);
 }
+$('content').addEventListener('click', e => {
+  const at = s => e.target.closest(s); let t;
+  if (t = at('[data-nav]')) { const [k, n] = t.dataset.nav.split(':');
+    if (k === 'month') { const [y, m] = ymAdd(`${monthCursor.y}-${String(monthCursor.m+1).padStart(2,'0')}`, +n).split('-').map(Number); monthCursor = { y, m: m - 1 }; }
+    else if (k === 'year') yearCursor += +n; else if (k === 'fund') fundMonth = ymAdd(fundMonth || currentYM(), +n); else if (k === 'budget') budgetYear += +n; else dataYear += +n;
+    render(); }
+  else if (t = at('[data-seg]')) { const [k, v] = t.dataset.seg.split(':'); if (k === 'view') trackView = v; else worthMode = v; render(); }
+  else if (t = at('[data-jump-month]')) { monthCursor = { y: yearCursor, m: +t.dataset.jumpMonth }; trackView = 'month'; render(true); }
+  else if (t = at('[data-track]')) toggleTrack(t.dataset.track);
+  else if (t = at('[data-funds]')) { fundMonth = t.dataset.funds; activeTab = 'funds'; render(true); }
+  else if (t = at('[data-line]')) editLine(t.dataset.line, t.dataset.lineMonth || (activeTab === 'funds' ? fundMonth || currentYM() : ''));
+  else if (t = at('[data-check]')) checkForm(t.dataset.check);
+  else if (t = at('[data-delcheck]')) { const id = t.dataset.delcheck, c = checkList().find(x => x.id === id); if (c) openModal({ title: `Remove the ${longDate(c.date)} check-in?`, text: "This removes it for both of you. This can't be undone.", confirmLabel: 'Remove', onConfirm: () => saveToBooks([['checks', id, null]], 'Check-in removed') }); }
+});
+$('content').addEventListener('keydown', e => { const t = e.target.closest('[data-jump-month]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });
 
 // Brings the screen up to date after new data arrives. Does nothing when
 // nothing changed. On the Log tab it never touches the form: only the Today
@@ -958,9 +1389,9 @@ function refreshView(force){
   if (activeTab === 'log' && document.getElementById('logForm')) {
     document.getElementById('todayList').innerHTML = todayListHTML();
     attachDeleteHandlers();
-    updateCatHint();
     const dateEl = document.getElementById('dateInput');
     if (!draft.date && document.activeElement !== dateEl) dateEl.value = todayISO();
+    fillCategories();
     renderMasthead();
     lastViewSig = sig;
   } else {
@@ -969,13 +1400,13 @@ function refreshView(force){
 }
 
 document.querySelectorAll('.tab').forEach(t => {
-  t.addEventListener('click', () => { activeTab = t.dataset.tab; render(); });
+  t.addEventListener('click', () => { activeTab = t.dataset.tab; render(true); });
 });
 
 document.getElementById('refreshBtn').onclick = () => sync({ userAsked: true });
 
 async function exportBackup(){
-  const payload = { app: 'Budget Tracker', version: PAGE_VERSION, exportedAt: new Date().toISOString(), categories: CATEGORIES, expenses };
+  const payload = { app: 'Budget Tracker', version: PAGE_VERSION, exportedAt: new Date().toISOString(), expenses, books };
   const json = JSON.stringify(payload, null, 2);
   const name = `budget-backup-${todayISO()}.json`;
   // On a phone, hand the file to the share sheet (Save to Files, Drive,
@@ -1006,12 +1437,17 @@ async function exportBackup(){
 document.getElementById('backupBtn').onclick = exportBackup;
 
 // ---------- restore from a backup file ----------
-// Adds back any entry in the file that isn't in the shared budget now. It
-// never changes or removes anything, so running it twice is harmless. Takes
-// this app's Backup files and Firebase's own "Export JSON" files.
+// Adds back anything in the file that isn't in the shared budget now: entries,
+// budget lines, net worth. It never changes or removes anything, so running it
+// twice is harmless. Takes this app's Backup files, the setup file, and
+// Firebase's own "Export JSON" files.
+function booksFromBackup(p){
+  if (!isObj(p)) return emptyBooks();
+  return cleanBooks(isObj(p.books) ? p.books : Object.assign({}, isObj(p.plan) ? p.plan : {}, isObj(p.networth) ? p.networth : {}));
+}
 function entriesFromBackup(parsed){
   let source = parsed;
-  if (source && typeof source === 'object' && !Array.isArray(source) && source.expenses) source = source.expenses;
+  if (source && typeof source === 'object' && !Array.isArray(source) && (source.expenses || source.books || source.plan || source.networth)) source = source.expenses || [];
   const list = Array.isArray(source)
     ? source.map(v => v && normalizeEntry(v.id, v))
     : (source && typeof source === 'object' ? Object.entries(source).map(([id, v]) => normalizeEntry(id, v)) : []);
@@ -1022,25 +1458,34 @@ function restoreFromFile(file){
   reader.onload = () => {
     let parsed;
     try { parsed = JSON.parse(reader.result); } catch(e) { showToast("That file isn't a budget backup"); return; }
-    const list = entriesFromBackup(parsed);
-    if (!list.length) { showToast('No budget entries found in that file'); return; }
+    const list = entriesFromBackup(parsed), fileBooks = booksFromBackup(parsed);
+    const add = [];
+    BOOK_KINDS.forEach(kind => Object.keys(fileBooks[kind]).forEach(id => { if (!(id in books[kind]) && id.indexOf('zz_') !== 0) add.push([kind, id, fileBooks[kind][id]]); }));
+    const inFile = list.length + sum(BOOK_KINDS, k => Object.keys(fileBooks[k]).length);
+    if (!inFile) { showToast('No budget entries found in that file'); return; }
     const have = new Set(expenses.map(e => e.id));
     const missing = list.filter(e => !have.has(e.id));
-    if (!missing.length) { showToast('Everything in this backup is already in the shared budget'); return; }
+    if (!missing.length && !add.length) { showToast('Everything in this file is already in the shared budget'); return; }
+    if (add.length && (needsSignIn() || booksState !== 'ok')) {
+      showToast(needsSignIn() ? 'Sign in first, then load this file' : booksState === 'refused' ? 'Paste the new rules in Firebase first, then load this file' : 'Get online first, then load this file');
+      return;
+    }
+    const setup = isObj(parsed) && parsed.setup === true;
+    const count = kind => add.filter(a => a[0] === kind).length, say = (n, one, many) => n ? [`${n} ${n === 1 ? one : many}`] : [];
+    const what = [].concat(say(missing.length, 'entry', 'entries'), say(count('lines'), 'budget line', 'budget lines'), say(count('income') + count('tax'), 'income and tax setting', 'income and tax settings'), say(count('accounts'), 'net worth account', 'net worth accounts'), say(count('checks'), 'net worth check-in', 'net worth check-ins'));
     const stamp = parsed && typeof parsed.exportedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(parsed.exportedAt) ? parsed.exportedAt.slice(0,10) : '';
-    const made = stamp ? ` from ${formatShortDate(stamp)}, ${stamp.slice(0,4)}` : '';
-    const n = missing.length, one = n === 1;
     openModal({
-      title: `Add back ${n} ${one ? 'entry' : 'entries'}?`,
-      text: `This backup${made} has ${list.length} ${list.length === 1 ? 'entry' : 'entries'}. ${n} of them ${one ? "isn't" : "aren't"} in the shared budget right now. Restoring adds ${one ? 'it' : 'them'} back for both of you and leaves everything else alone. Anything removed since the backup was made comes back too.`,
-      confirmLabel: one ? 'Add it back' : 'Add them back',
+      title: setup ? 'Load your budget and net worth?' : 'Add back what\u2019s missing?',
+      text: `This ${setup ? 'file' : 'backup'}${stamp && !setup ? ` from ${longDate(stamp)}` : ''} has ${what.join(', ')} that ${missing.length + add.length === 1 ? "isn't" : "aren't"} in the shared budget. This adds ${missing.length + add.length === 1 ? 'it' : 'them'} for both of you and leaves everything else alone.${setup ? '' : ' Anything removed since the backup was made comes back too.'}`,
+      confirmLabel: setup ? 'Load it' : 'Add back',
       tone: 'safe',
       onConfirm: async () => {
         missing.forEach(queuePut);
         expenses = withPending(expenses);
         cacheLocal();
+        if (add.length) queueBooks(add);
         refreshView(true);
-        showToast(`Added back ${n} ${one ? 'entry' : 'entries'}`);
+        showToast(setup ? 'Budget and net worth loaded' : 'Added back');
         if (await sync() === false) showToast(notSentNote('Saved'));
       }
     });
@@ -1100,7 +1545,7 @@ document.getElementById('signin').addEventListener('submit', async (ev) => {
     hideSignIn();
     showToast('Signed in');
     const ok = await sync({ userAsked: true });
-    if (ok && pending.length === 0) showToast('Signed in and synced');
+    if (ok && waitingCount() === 0) showToast('Signed in and synced');
   } catch (e) {
     errEl.textContent = signInErrorText(e);
   } finally {
@@ -1108,14 +1553,19 @@ document.getElementById('signin').addEventListener('submit', async (ev) => {
   }
 });
 document.getElementById('signOutBtn').onclick = () => {
-  const n = pending.length;
+  const n = waitingCount();
   openModal({
     title: 'Sign out on this phone?',
     text: n
       ? `This phone has ${n} ${changesWord(n)} that haven't been sent yet. They stay on this phone and go out once you sign back in. Nothing is removed from the shared budget.`
-      : "The budget stays on this phone and in the shared budget. You'll need your password to sync again.",
+      : "Your entries stay on this phone. Income and net worth come off it, and come back when you sign in again. Nothing is removed from the shared budget.",
     confirmLabel: 'Sign out',
-    onConfirm: () => { signOutHere(); setSyncStatus('signedout'); showSignIn(); }
+    onConfirm: () => {
+      signOutHere();
+      if (!booksWaiting()) { books = Object.assign(emptyBooks(), { lines: books.lines }); saveBooks(); }
+      booksState = 'unknown';
+      setSyncStatus('signedout'); showSignIn(); refreshView(true);
+    }
   });
 };
 

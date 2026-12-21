@@ -174,11 +174,26 @@ async function run(){
       }
     }
 
+    // Budget plan and net worth, the same way.
+    if (token) {
+      for (const [path, label] of [['plan', 'budget plan'], ['networth', 'net worth']]) {
+        const r = await req(withAuth(`/${path}.json`, token));
+        if (r.ok) pass(`Reading the ${label} works for your account`, r.body ? '' : 'Nothing in it yet.');
+        else fail(`Can\u2019t read the ${label} as your account`, r.status === 401 ? 'The new rules aren\u2019t in Firebase yet. Paste them in Realtime Database \u2192 Rules and click Publish.' : offline);
+        if (!r.ok) continue;
+        const [sub, item] = path === 'plan' ? ['lines', { label: 'Safety check', v: { '1999-01': 0.01 } }] : ['checks', { date: '1999-01-01', note: 'Safety check' }];
+        const a = await req(withAuth(`/${path}/${sub}.json`, token), json('PATCH', { zz_safety_check: item }));
+        const d = a.ok ? await req(withAuth(`/${path}/${sub}.json`, token), json('PATCH', { zz_safety_check: null })) : { ok: false };
+        if (a.ok && d.ok) pass(`Saving to the ${label} works for your account`, 'The test item is already gone again.');
+        else fail(`Saving to the ${label} didn\u2019t work`, a.ok ? 'The test item couldn\u2019t be removed. Run this check again to clean it up.' : a.status === 401 ? 'Permission denied. Check the rules were pasted exactly.' : offline);
+      }
+    }
+
     // 3. Try to write somewhere the app never writes. The protection rules
     //    should refuse it; if they don't, take the test value straight back out.
     const outside = await req(withAuth('/zz_safety_check.json', token), json('PUT', true));
     if (outside.status === 401 || outside.status === 403) {
-      pass('Writing outside the expense list is refused', 'Nothing can wipe or replace the whole list in one go.');
+      pass('Writing anywhere else is refused', 'Nothing can wipe or replace the whole list in one go.');
     } else if (outside.ok) {
       const undo = await req(withAuth('/zz_safety_check.json', token), { method: 'DELETE' });
       fail('The protection rules aren\u2019t on', 'The database accepts writes anywhere, so one request could wipe the whole budget.' + (undo.ok ? ' The test value was removed again.' : ' Run this check again to clean up the test value.'));
@@ -196,6 +211,12 @@ async function run(){
     fail('Anyone with the address can still read the budget', 'The rules aren\u2019t locked to your two accounts yet.');
   } else {
     fail('Couldn\u2019t test what a stranger can read', offline);
+  }
+  for (const [path, label] of [['plan', 'budget plan'], ['networth', 'net worth']]) {
+    const r = await req(`${base}/${path}.json`);
+    if (r.status === 401 || r.status === 403) pass(`Someone who isn\u2019t signed in can\u2019t read the ${label}`, 'The database turned them away.');
+    else if (r.ok) { openFails++; fail(`Anyone with the address can still read the ${label}`, 'The rules aren\u2019t locked to your two accounts yet.'); }
+    else fail(`Couldn\u2019t test who can read the ${label}`, offline);
   }
   const sAdd = await req(`${base}/expenses.json`, json('PATCH', testEntry));
   if (sAdd.status === 401 || sAdd.status === 403) {
