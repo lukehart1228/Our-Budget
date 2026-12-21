@@ -215,6 +215,8 @@
   .sw i::after{ content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; }
   .sw[aria-checked="true"] i{ background:var(--action); }
   .sw[aria-checked="true"] i::after{ left:21px; }
+  input[type='month']{ display:block; width:100%; min-height:52px; border:1px solid var(--edge); border-radius:6px; background:var(--card); color:var(--ink); font:500 18px 'Barlow', system-ui, -apple-system, sans-serif; padding:0 12px; }
+  .acct .line-note{ display:block; }
   .bar-row-top .line-note, .bline .line-note{ display:block; }
   .sw.joined{ justify-content:center; font-size:24px; color:var(--ink2); }
   .joiner{ margin-top:16px; border-top:1px solid var(--line); }
@@ -359,7 +361,7 @@ const FIREBASE_API_KEY = "AIzaSyBo8MRSRRcloucOBDxZC0n_wEeCoSvxgXw";
 
 // Shown at the bottom of the page so you can tell which copy a phone is
 // running. Change it every time this file changes.
-const PAGE_VERSION = '2026-12-21.4';
+const PAGE_VERSION = '2026-12-21.7';
 
 // ---- built-in 2026 categories ----
 // Only used until the budget has been loaded into the locked database. New
@@ -580,12 +582,12 @@ async function syncBooks(){
   const cloud = cleanBooks(Object.assign({}, isObj(plan) ? plan : {}, isObj(worth) ? worth : {}));
   // Same safety net as the entries: the app can't empty these, so if a whole
   // list comes back empty while this phone has it, put this phone's copy back.
-  let putBack = false;
-  ['lines', 'checks'].forEach(kind => {
-    const known = Object.keys(books[kind]).filter(id => !(kind + '/' + id in booksPending));
-    if (!Object.keys(cloud[kind]).length && known.length > 1) { queueBooks(known.map(id => [kind, id, books[kind][id]])); putBack = true; }
-  });
-  if (putBack) { syncAgain = true; return 'ok'; }
+  // If the budget lines are gone, everything else went with them.
+  const known = kind => Object.keys(books[kind]).filter(id => !(kind + '/' + id in booksPending));
+  const gone = kind => !Object.keys(cloud[kind]).length && known(kind).length > 1;
+  const back = gone('lines') ? BOOK_KINDS : gone('checks') ? ['accounts', 'checks'] : [];
+  const list = [].concat(...back.map(kind => known(kind).filter(id => !(id in cloud[kind])).map(id => [kind, id, books[kind][id]])));
+  if (list.length) { queueBooks(list); syncAgain = true; return 'ok'; }
   const merged = overlayPending(cloud);
   if (JSON.stringify(merged) !== JSON.stringify(books)) { books = merged; saveBooks(); }
   return 'ok';
@@ -608,13 +610,15 @@ function normalizeLine(key, r){
   else if (r.type === 'fund') { early = !YM_OK.test(r.fundFrom || ''); f = [{ from: YM_OK.test(r.anchor || '') ? r.anchor : v[0].from, start: num2(r.start) || 0 }]; }
   // j = logged together with another line, by the month that started.
   const j = isObj(r.j) ? months(r.j).map(m => ({ from: m, to: r.j[m] === 'own' ? '' : String(r.j[m]) })) : [];
-  return { key, label: r.label, group, v, t, f, early, j, order: num2(r.order) || 0, pretax: r.pretax === true,
+  // Money put into a fund, or taken out, on top of the monthly amount.
+  const adds = isObj(r.adds) ? Object.keys(r.adds).filter(id => isObj(r.adds[id]) && /^\d{4}-\d{2}-\d{2}$/.test(r.adds[id].date || '') && num2(r.adds[id].amount)).map(id => ({ id, date: r.adds[id].date, amount: num2(r.adds[id].amount), note: String(r.adds[id].note || '') })) : [];
+  return { key, label: r.label, adds, apart: r.apart === true, group, v, t, f, early, j, order: num2(r.order) || 0, pretax: r.pretax === true,
     bucket: SPLIT.some(s => s.k === r.bucket) ? r.bucket : 'spending' };
 }
 // Until the plan has been loaded, the app runs on the built-in 2026 list.
 const BUILT_IN = CATEGORIES.map((c, i) => c.type === 'pool'
-  ? { key:c.key, label:c.label, group:0, v:[{from:'2000-01',amt:c.monthlyContribution}], t:[], f:[{from:c.poolAnchorYM,start:c.startingBalance}], early:true, j:[], order:i, bucket:'spending' }
-  : { key:c.key, label:c.label, group:0, v:[{from:'2000-01',amt:c.budget}], t:[], f:[], early:false, j:[], order:i, bucket:'spending' });
+  ? { key:c.key, label:c.label, group:0, v:[{from:'2000-01',amt:c.monthlyContribution}], t:[], f:[{from:c.poolAnchorYM,start:c.startingBalance}], early:true, adds:[], j:[], order:i, bucket:'spending' }
+  : { key:c.key, label:c.label, group:0, v:[{from:'2000-01',amt:c.budget}], t:[], f:[], early:false, adds:[], j:[], order:i, bucket:'spending' });
 let linesMemo = { rev: -1, list: [] };
 function hasPlan(){ return Object.keys(books.lines).length > 0; }
 function allLines(){
@@ -658,7 +662,8 @@ const monthSpent = ym => sum(allLines(), l => isFund(l, ym) ? 0 : lineSpent(l, y
 // The header and the Year tab's month bars have always counted entries under
 // the old "Personal Spending" category too, so 2026 keeps adding up the same.
 const monthSpentAll = ym => monthSpent(ym) + sum(expenses.filter(e => e.date.startsWith(ym) && !lineFor(e.category)), e => e.amount);
-function fundAdded(l, ym){ const p = newestAt(l.f, ym); return p && p.start !== null ? amtAt(l, ym) || 0 : 0; }
+const fundMoved = (l, ym) => sum(l.adds.filter(a => a.date.slice(0,7) === ym), a => a.amount);
+function fundAdded(l, ym){ const p = newestAt(l.f, ym); return p && p.start !== null ? (amtAt(l, ym) || 0) + fundMoved(l, ym) : 0; }
 // Entries count against the fund from this month on ('' = all of them).
 function fundSince(l, ym){ const p = newestAt(l.f, ym); return !p || (l.early && p === l.f[0]) ? '' : p.from; }
 function fundBalance(l, ym){
@@ -1089,6 +1094,140 @@ function attachDeleteHandlers(){
   });
 }
 
+// ---------- house loan ----------
+// Kept inside the house payment's budget line: loan = { amount, rate, years,
+// first, extra, extraLine, value, once: {id: {date, amount, note}},
+// known: {id: {date, balance}} }. The balance is worked out month by month from
+// the start. Whenever a real balance is entered, it takes over from that date.
+function loanKey(){ return Object.keys(books.lines).find(k => isObj(books.lines[k].loan)) || ''; }
+function loanInfo(){
+  const key = loanKey(); if (!key) return null;
+  const r = books.lines[key].loan, dated = (o, f) => isObj(o) ? Object.keys(o).filter(id => isObj(o[id]) && /^\d{4}-\d{2}-\d{2}$/.test(o[id].date || '') && !isNaN(num2(o[id][f]))).map(id => ({ id, date: o[id].date, [f]: num2(o[id][f]), note: String(o[id].note || '') })).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0) : [];
+  const L = { key, amount: num2(r.amount), rate: num2(r.rate), years: num2(r.years), first: r.first, extra: num2(r.extra) || 0, extraLine: String(r.extraLine || ''), value: num2(r.value) || 0, once: dated(r.once, 'amount'), known: dated(r.known, 'balance') };
+  if (!(L.amount > 0) || !(L.rate >= 0) || !(L.years > 0) || !YM_OK.test(L.first || '')) return null;
+  L.pay = loanPayment(L.amount, L.rate, L.years);
+  return L;
+}
+function loanPayment(amount, rate, years){ const i = rate / 1200, n = years * 12; return cents(i ? amount * i / (1 - Math.pow(1 + i, -n)) : amount / n); }
+// The monthly extra follows the budget line once it has started. Before that
+// it's the amount typed in the loan details.
+function loanExtra(L, ym){ const l = L.extraLine && lineFor(L.extraLine); return l && ym >= l.v[0].from ? amtAt(l, ym) || 0 : L.extra; }
+// One month: interest, the regular payment, then the extra.
+function loanMonth(L, bal, extra){ const interest = cents(bal * L.rate / 1200); return { bal: cents(Math.max(0, bal + interest - L.pay - extra)), interest }; }
+// What's owed on a date. skip leaves out one entered balance, to see how close
+// the estimate would have been without it.
+function loanOwed(L, date, skip){
+  let bal = L.amount; const end = date.slice(0,7);
+  for (let m = L.first; m <= end; m = ymAdd(m, 1)) {
+    bal = loanMonth(L, bal, loanExtra(L, m)).bal;
+    const k = L.known.filter(x => x.id !== skip && x.date.slice(0,7) === m && x.date <= date).pop();
+    if (k) bal = k.balance;
+    bal = cents(Math.max(0, bal - sum(L.once.filter(o => o.date.slice(0,7) === m && o.date <= date && (!k || o.date > k.date)), o => o.amount)));
+  }
+  return bal;
+}
+// Runs the loan forward from today. more = extra on top each month, lump = paid now.
+function loanAhead(L, opt){
+  const today = todayISO(); let bal = Math.max(0, loanOwed(L, today) - (opt.lump || 0)), m = today.slice(0,7) < L.first ? ymAdd(L.first, -1) : today.slice(0,7), interest = 0, n = 0; const path = [[m, bal]];
+  if (!opt.bare) bal = cents(Math.max(0, bal - sum(L.once.filter(o => o.date.slice(0,7) === m && o.date > today), o => o.amount)));
+  while (bal > 0 && n < 720) {
+    m = ymAdd(m, 1); n++;
+    const s = loanMonth(L, bal, opt.bare ? 0 : loanExtra(L, m) + (opt.more || 0)); interest += s.interest;
+    bal = opt.bare ? s.bal : cents(Math.max(0, s.bal - sum(L.once.filter(o => o.date.slice(0,7) === m), o => o.amount)));
+    path.push([m, bal]);
+  }
+  return { end: m, months: n, interest, path, done: bal <= 0 };
+}
+function monthsWords(n){ const y = Math.floor(n / 12), m = n % 12, p = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`; return [y ? p(y, 'year') : '', m || !y ? p(m, 'month') : ''].filter(Boolean).join(' '); }
+
+let worthView = 'list', wiMore = '', wiLump = '';
+function whatIfHTML(L){
+  const more = parseMoney(wiMore || '0'), lump = parseMoney(wiLump || '0');
+  if (!(more >= 0) || !(lump >= 0)) return '<div class="sub">Enter amounts of $0 or more.</div>';
+  if (!more && !lump) return '<div class="sub">Type an amount to see what it does. Nothing here is saved.</div>';
+  const plan = loanAhead(L, {}), w = loanAhead(L, { more, lump });
+  return kv('Paid off', w.done && w.months ? ymName(w.end) : 'Now') + kv('Sooner than your plan', monthsWords(Math.max(0, plan.months - w.months))) + kv('Interest saved', money(plan.interest - w.interest));
+}
+function payoffChart(plan, bare){
+  const long = bare.months > plan.months ? bare : plan, n = Math.max(1, long.months), g = chartGrid(Math.max(1, plan.path[0][1])), x = i => CL + (CW-CL-CR) * i / n; let s = g.svg;
+  const y0 = +long.path[0][0].slice(0,4), step = Math.max(1, Math.ceil(n / 12 / 5)); for (let Y = y0 + step; ; Y += step) { const i = (Y - y0) * 12 - (+long.path[0][0].slice(5) - 1); if (i > n) break; s += `<line x1="${x(i)}" x2="${x(i)}" y1="${CH-CB}" y2="${CH-CB+4}" stroke="#8590A0"/><text x="${Math.min(x(i), CW-16)}" y="${CH-6}" text-anchor="middle">${Y}</text>`; }
+  const line = (p, c) => `<polyline points="${p.path.map((q, i) => `${x(i).toFixed(1)},${g.y(q[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
+  s += line(bare, '#f47230') + line(plan, '#257de0');
+  const at = (p, i) => i < p.path.length ? p.path[i][1] : 0;
+  return chartHTML('chLoan', s, long.path.map((q, i) => ({ x: x(i), h: `<b>${ymName(q[0])}</b>Your plan: ${dollars(at(plan, i))}<br>No extra: ${dollars(at(bare, i))}` })), 'House loan balance over time') + `<div class="key"><span style="--c:#257de0">Your plan</span><span style="--c:#f47230">No extra from here</span></div>`;
+}
+function renderPayoff(){
+  if (needsSignIn() || !hasPlan()) return notReadyHTML('House payoff');
+  const L = loanInfo();
+  if (!L) return `<div class="card"><div class="chart-title">House payoff</div><div class="sub">See when the house is paid off, and what paying extra does.</div><button class="add-btn" data-loan="setup">Set it up</button></div>`;
+  const today = todayISO(), owed = loanOwed(L, today), plan = loanAhead(L, {}), bare = loanAhead(L, { bare: true }), k = L.known.filter(x => x.date <= today).pop(), extra = loanExtra(L, ymAdd(today.slice(0,7), 1)), paid = L.amount - owed;
+  return `
+    <div class="card"><div class="sub">${k ? 'You owe' : 'You owe about'}</div><div class="big mono">${money(owed)}</div><div class="sub">${k ? `Worked out from the real balance on ${longDate(k.date)}` : 'An estimate, until you enter a real balance'}</div>
+      <div class="bar-track" style="margin:12px 0 4px"><div class="bar-fill" style="width:${Math.max(0, Math.min(100, paid / L.amount * 100))}%"></div></div><div class="sub">${money(paid)} paid off so far, ${(paid / L.amount * 100).toFixed(1)}% of the loan</div>
+      <button class="add-btn" data-loan="known">Enter a real balance</button></div>
+    ${owed > 0 ? `<div class="tiles"><div class="tile"><div class="mono">${plan.done ? ymName(plan.end).replace(/^(\w{3})\w*/, '$1') : 'Never'}</div><div class="sub">paid off, in ${monthsWords(plan.months)}</div></div><div class="tile"><div class="mono">${dollars(plan.interest)}</div><div class="sub">interest still to pay</div></div></div>
+    <div class="section-title">What your extra does</div><div class="card">${kv('Extra each month', money(extra), L.extraLine && lineFor(L.extraLine) ? `From ${esc(lineFor(L.extraLine).label)} in Budget` : '')}${kv('Without it, paid off', bare.done ? ymName(bare.end) : 'Never')}${kv('Time saved', monthsWords(Math.max(0, bare.months - plan.months)))}${kv('Interest saved', money(bare.interest - plan.interest))}</div>
+    <div class="section-title">What if</div><div class="card"><div class="acct"><label for="wiMore">More each month</label><input type="text" inputmode="decimal" id="wiMore" placeholder="0.00" value="${esc(wiMore)}"></div><div class="acct"><label for="wiLump">One payment now</label><input type="text" inputmode="decimal" id="wiLump" placeholder="0.00" value="${esc(wiLump)}"></div><div id="wiOut">${whatIfHTML(L)}</div></div>
+    <div class="card"><div class="chart-title">Balance over time</div>${payoffChart(plan, bare)}</div>` : ''}
+    <div class="group-head"><span class="section-title">One-time payments</span><button class="account-btn" data-loan="once">Add</button></div>
+    <div class="card">${L.once.length ? L.once.slice().reverse().map(o => `<div class="line-item"><span class="line-text"><span class="line-label">${longDate(o.date)}</span>${o.note ? `<span class="line-note">${esc(o.note)}</span>` : ''}</span><span class="line-amount mono">${money(o.amount)}</span><button class="del-btn" data-delloan="once:${o.id}" aria-label="Remove">&times;</button></div>`).join('') : '<div class="empty-state">None yet.</div>'}</div>
+    ${L.known.length ? `<div class="section-title">Real balances</div><div class="card">${L.known.slice().reverse().map(o => { const off = cents(o.balance - loanOwed(L, o.date, o.id) - 0); return `<div class="line-item"><span class="line-text"><span class="line-label">${longDate(o.date)}</span><span class="line-note">${off === 0 ? 'Matched the estimate' : `${money(Math.abs(off))} ${off > 0 ? 'more' : 'less'} than the estimate`}</span></span><span class="line-amount mono">${money(o.balance)}</span><button class="del-btn" data-delloan="known:${o.id}" aria-label="Remove">&times;</button></div>`; }).join('')}</div>` : ''}
+    <div class="group-head"><span class="section-title">Loan details</span><button class="account-btn" data-loan="setup">Edit</button></div><div class="card">${kv('Loan', money(L.amount))}${kv('Rate', L.rate + '%', L.years + ' years')}${kv('Principal and interest', money(L.pay), 'Each month, before taxes and insurance')}${kv('First payment', ymName(L.first))}</div>`;
+}
+function attachPayoffHandlers(){
+  ['wiMore', 'wiLump'].forEach(id => { if ($(id)) $(id).oninput = () => { wiMore = $('wiMore').value; wiLump = $('wiLump').value; const L = loanInfo(); if (L) $('wiOut').innerHTML = whatIfHTML(L); }; });
+}
+function saveLoan(change, message){ const key = loanKey(), raw = books.lines[key]; if (raw) saveToBooks([['lines', key, Object.assign({}, raw, { loan: Object.assign({}, raw.loan, change) })]], message); }
+function loanForm(kind){
+  const L = loanInfo();
+  if (kind === 'setup') {
+    const lines = allLines().filter(l => books.lines[l.key]), guess = lines.find(l => /principal/i.test(l.label)), cur = L ? L.extraLine : guess ? guess.key : '';
+    const f = (id, label, v, hint) => `<label class="field-label" for="${id}">${label}</label><input type="text" inputmode="decimal" id="${id}" value="${v}">${hint ? `<div class="cat-hint">${hint}</div>` : ''}`;
+    openForm(L ? 'Loan details' : 'Set up house payoff', `${f('lAmt', 'Loan amount at the start', L ? L.amount.toFixed(2) : '')}${f('lRate', 'Interest rate %', L ? L.rate : '')}${f('lYears', 'Length in years', L ? L.years : '30')}<div class="cat-hint" id="lPay"></div>
+      <label class="field-label" for="lFirst">First payment</label><input type="month" id="lFirst" value="${L ? L.first : ''}" placeholder="2026-01">
+      <label class="field-label" for="lLine">Extra each month comes from</label><select id="lLine"><option value="">Not in my budget</option>${lines.map(l => `<option value="${l.key}"${l.key === cur ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select>
+      <div id="lExtraBox">${f('lExtra', '<span id="lExtraLabel"></span>', L ? L.extra.toFixed(2) : '0.00')}</div>`, 'Save');
+    const show = () => {
+      const a = parseMoney($('lAmt').value), r = Number($('lRate').value), y = Number($('lYears').value), l = lineFor($('lLine').value);
+      $('lPay').textContent = a > 0 && r >= 0 && $('lRate').value && y > 0 ? `Principal and interest: ${money(loanPayment(a, r, y))} a month` : '';
+      $('lExtraLabel').textContent = l ? `Extra each month before ${ymName(l.v[0].from)}` : 'Extra each month';
+    };
+    show(); ['lAmt', 'lRate', 'lYears'].forEach(id => { $(id).oninput = show; }); $('lLine').onchange = show;
+    $('mOk').onclick = () => {
+      const amount = parseMoney($('lAmt').value), rate = Number($('lRate').value.replace('%', '')), years = Number($('lYears').value), first = $('lFirst').value.slice(0,7), extra = parseMoney($('lExtra').value || '0');
+      if (!(amount > 0)) return formErr('Enter the loan amount.');
+      if (!$('lRate').value.trim() || !(rate >= 0 && rate < 30)) return formErr('Enter the interest rate, like 5.5.');
+      if (!(years > 0 && years <= 50)) return formErr('Enter the length in years.');
+      if (!YM_OK.test(first)) return formErr('Pick the month of the first payment.');
+      if (!(extra >= 0)) return formErr('Enter the extra as $0 or more.');
+      const change = { amount, rate, years, first, extra, extraLine: $('lLine').value };
+      closeForm();
+      if (L) return saveLoan(change, 'Loan saved');
+      const home = lines.find(l => /house payment|mortgage/i.test(l.label)) || lines.find(l => l.group === 1) || lines[0];
+      saveToBooks([['lines', home.key, Object.assign({}, books.lines[home.key], { loan: change })]], 'House payoff is set up');
+    };
+    return;
+  }
+  if (!L) return;
+  const once = kind === 'once';
+  openForm(once ? 'Add a one-time payment' : 'Enter a real balance', `${once ? '<div class="sub">Extra you paid toward principal, on top of the monthly extra.</div>' : `<div class="sub">The principal balance from a statement or the lender's site, after that month's payment. The app works forward from this number.</div>`}
+    <label class="field-label" for="lVal">${once ? 'Amount' : 'Principal balance'}</label><input type="text" inputmode="decimal" id="lVal"><label class="field-label" for="lDate">${once ? 'Date paid' : 'Balance as of'}</label><input type="date" id="lDate" value="${todayISO()}">${once ? '<label class="field-label" for="lNote">Note <span class="opt">(optional)</span></label><input type="text" id="lNote">' : ''}`, 'Save');
+  $('mOk').onclick = () => {
+    const v = parseMoney($('lVal').value), date = $('lDate').value;
+    if (!(v > 0) && !(v === 0 && !once)) return formErr(once ? 'Enter an amount greater than $0.' : 'Enter the balance.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return formErr('Pick a date.');
+    if (date.slice(0,7) < L.first) return formErr(`Pick a date from ${ymName(L.first)} on.`);
+    if (!once && date > todayISO()) return formErr('Pick today or earlier.');
+    if (!once && v > L.amount) return formErr('That\u2019s more than the loan started at. Check the number.');
+    const raw = books.lines[L.key].loan, id = newId(once ? 'o' : 'k'), note = once ? $('lNote').value.trim() : '';
+    closeForm(); saveLoan(once ? { once: Object.assign({}, raw.once, { [id]: { date, amount: v, note } }) } : { known: Object.assign({}, raw.known, { [id]: { date, balance: v } }) }, once ? 'Payment added' : 'Balance updated');
+  };
+}
+function removeLoanItem(which){
+  const [kind, id] = which.split(':'), key = loanKey(); if (!key) return;
+  openModal({ title: kind === 'once' ? 'Remove this payment?' : 'Remove this balance?', text: 'This removes it for both of you and works the loan out again without it.', confirmLabel: 'Remove', onConfirm: () => { const o = Object.assign({}, books.lines[key].loan[kind]); delete o[id]; saveLoan({ [kind]: o }, 'Removed'); } });
+}
+
 // ---------- small helpers for the screens ----------
 const $ = id => document.getElementById(id);
 const newId = p => p + Date.now() + Math.random().toString(36).slice(2,7);
@@ -1138,15 +1277,12 @@ function entryHTML(e, dated){
     </div>`;
 }
 function renderMonth(){
-  const ym = `${monthCursor.y}-${String(monthCursor.m+1).padStart(2,'0')}`, shown = allLines().filter(l => inMonth(l, ym) && !isFund(l, ym)), funds = fundsIn(ym);
+  const ym = `${monthCursor.y}-${String(monthCursor.m+1).padStart(2,'0')}`, shown = allLines().filter(l => inMonth(l, ym) && !isFund(l, ym));
   const entries = expenses.filter(e => e.date.startsWith(ym)).sort((a,b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
-  const off = sum(allLines().filter(l => !onAt(l, ym) && !isFund(l, ym)), l => amtAt(l, ym) || 0);
   return `
     <div class="card">${navHTML('month', ymName(ym))}${budgetBarHTML('Total spent', monthSpent(ym), monthBudget(ym))}</div>
     <div class="section-title">By category vs. budget</div>
     <div class="card">${shown.map(l => budgetBarHTML(comboLabel(l, ym), lineSpent(l, ym), lineBudget(l, ym))).join('') || '<div class="empty-state">Nothing tracked this month.</div>'}</div>
-    ${funds.length ? `<div class="card"><button class="bline" data-funds="${ym}"><span class="line-text"><span class="line-label">Sinking funds</span><span class="line-note">Spent this month, not in the total above</span></span><span class="mono">${money(sum(funds, l => spentIn(l.key, ym)))}</span><span class="chev">&rsaquo;</span></button></div>` : ''}
-    ${off > 0 ? `<div class="card">${kv('Not tracked', money(off), "In the budget, but you don't log it")}</div>` : ''}
     <div class="section-title">Entries</div>
     <div class="card">${entries.length ? entries.map(e => entryHTML(e, true)).join('') : '<div class="empty-state">No entries yet.</div>'}</div>`;
 }
@@ -1167,17 +1303,51 @@ function renderYear(){
 // spend from them on the Log tab like anything else.
 let fundMonth = null;            // null = this month
 function fundsIn(ym){ return allLines().filter(l => isFund(l, ym) && newestAt(l.f, ym) && (amtAt(l, ym) !== null || spentIn(l.key, ym) > 0 || Math.abs(fundBalance(l, ym)) > .004)); }
+// Cash that isn't spoken for: cash at the newest net worth check-in, less what
+// is in the funds. Skips months to come, since that cash isn't known yet, and
+// funds marked as kept in a separate account, since they aren't in that cash.
+function freeCash(ym, list){
+  if (needsSignIn() || ym > currentYM()) return null;
+  const c = checkList().filter(x => x.date.slice(0,7) <= ym).pop(); if (!c) return null;
+  const inCash = list.filter(l => !l.apart), funds = sum(inCash, l => fundBalance(l, ym));
+  return { c, inCash, funds, free: cents(c.cash - funds) };
+}
+// Moves money between unrestricted cash and a fund.
+function moveForm(key){
+  const l = lineFor(key), now_ = currentYM(); if (!l || !books.lines[key]) return;
+  const F = freeCash(now_, fundsIn(now_)), has = fundBalance(l, now_);
+  openForm(esc(l.label), `<div class="sub">${money(has)} in this fund.${F && !l.apart ? ` ${money(F.free)} in unrestricted cash.` : ''}</div>
+    <label class="field-label" for="vDir">What are you doing?</label><select id="vDir"><option value="1">Adding money</option><option value="-1">Taking money out</option></select>
+    <label class="field-label" for="vAmt">Amount</label><input type="text" inputmode="decimal" id="vAmt"><label class="field-label" for="vDate">Date</label><input type="date" id="vDate" value="${todayISO()}"><label class="field-label" for="vNote">Note <span class="opt">(optional)</span></label><input type="text" id="vNote"><div class="cat-hint" id="vHint"></div>`, 'Save');
+  const hint = () => { const v = parseMoney($('vAmt').value), d = +$('vDir').value; $('vHint').textContent = !(v > 0) ? '' : `${l.label} will have ${money(has + d * v)}.${F && !l.apart ? ` Unrestricted cash will be ${money(F.free - d * v)}.` : ''}`; };
+  ['vAmt', 'vDir'].forEach(id => { $(id).oninput = hint; });
+  $('mOk').onclick = () => {
+    const v = parseMoney($('vAmt').value), d = +$('vDir').value, date = $('vDate').value;
+    if (!(v > 0)) return formErr('Enter an amount greater than $0.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayISO()) return formErr('Pick today or an earlier date.');
+    if (!newestAt(l.f, date.slice(0,7)) || !isFund(l, date.slice(0,7)) || date.slice(0,7) < fundSince(l, now_)) return formErr('This fund hadn\u2019t started yet on that date.');
+    if (d < 0 && v > has + .004) return formErr(`There's only ${money(has)} in this fund.`);
+    const raw = books.lines[key], note = $('vNote').value.trim();
+    closeForm(); saveToBooks([['lines', key, Object.assign({}, raw, { adds: Object.assign({}, raw.adds, { [newId('v')]: { date, amount: d * v, note } }) })]], d > 0 ? `Added to ${l.label}` : `Taken out of ${l.label}`);
+  };
+}
+function freeCashHTML(ym, list){
+  const F = freeCash(ym, list); if (!F) return '';
+  const { c, inCash, funds, free } = F;
+  return `<div class="card" id="freeCash">${kv('Cash', money(c.cash), `From your ${longDate(c.date)} check-in`)}${kv('Set aside in funds', '-' + money(funds), inCash.length < list.length ? 'Not counting funds in a separate account' : '')}<div class="kv total"><span>Unrestricted cash</span><span class="mono${free < 0 ? ' warn' : ''}">${money(free)}</span></div></div>`;
+}
 function renderFunds(){
   const ym = fundMonth || currentYM(), y = ym.slice(0,4), list = fundsIn(ym), upTo = yearMonths(y).filter(m => m <= ym);
   const later = allLines().filter(l => list.indexOf(l) === -1).map(l => { const p = l.f.find(x => x.from > ym && x.start !== null); if (!p) return null; const v = amtAt(l, p.from) !== null ? p : l.v.find(x => x.from > p.from && x.amt !== null); return v ? { l, m: v.from, start: p.start } : null; }).filter(Boolean);
   const added = sum(list, l => fundAdded(l, ym)), spent = sum(list, l => spentIn(l.key, ym));
-  const edit = l => books.lines[l.key] ? `<button class="account-btn" data-line="${l.key}">Change amount or balance</button>` : '';
+  const edit = l => books.lines[l.key] ? `<button class="account-btn" data-fundmove="${l.key}">Add or take out money</button><button class="account-btn" data-line="${l.key}">Change amount or balance</button>` : '';
   return `
     <div class="card">${navHTML('fund', ymName(ym))}<div class="sub">${ym > currentYM() ? 'In all your funds by the end of the month, if nothing else is spent' : ym === currentYM() ? 'In all your funds' : 'In all your funds at the end of the month'}</div><div class="big mono">${money(sum(list, l => fundBalance(l, ym)))}</div><div class="sub">${money(added)} added, ${money(spent)} spent this month</div></div>
-    <div class="section-title">Your funds</div><div class="section-sub">Tap one to see what's been spent from it.</div>
+    ${freeCashHTML(ym, list)}
+    <div class="section-title">Your funds</div><div class="section-sub">Tap one to see what's been spent from it, or to add money.</div>
     <div class="card">${list.map(l => {
       const es = expenses.filter(e => e.category === l.key && e.date.slice(0,7) <= ym && e.date.startsWith(y) && e.date.slice(0,7) >= fundSince(l, ym)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt), bal = fundBalance(l, ym);
-      return `<details class="hist" data-hist="fund_${l.key}" data-fund="${l.key}"><summary><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">+${money(fundAdded(l, ym))} this month${spentIn(l.key, ym) > 0 ? `, ${money(spentIn(l.key, ym))} spent` : ''}</span></span><span class="mono${bal < -.004 ? ' warn' : ''}">${money(bal)}</span></summary><div class="hist-body">${kv(`Added in ${y}`, money(sum(upTo, m => fundAdded(l, m))))}${kv(`Spent in ${y}`, money(sum(es, e => e.amount)))}${es.map(e => entryHTML(e, true)).join('')}${edit(l)}</div></details>`; }).join('') || `<div class="empty-state">No sinking funds in ${ymName(ym)}.</div>`}</div>
+      return `<details class="hist" data-hist="fund_${l.key}" data-fund="${l.key}"><summary><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">${l.apart ? 'Separate account. ' : ''}${fundAdded(l, ym) < 0 ? '-' : '+'}${money(Math.abs(fundAdded(l, ym)))} this month${spentIn(l.key, ym) > 0 ? `, ${money(spentIn(l.key, ym))} spent` : ''}</span></span><span class="mono${bal < -.004 ? ' warn' : ''}">${money(bal)}</span></summary><div class="hist-body">${kv(`Added in ${y}`, money(sum(upTo, m => fundAdded(l, m))))}${kv(`Spent in ${y}`, money(sum(es, e => e.amount)))}${l.adds.filter(m => m.date.startsWith(y) && m.date.slice(0,7) <= ym && m.date.slice(0,7) >= fundSince(l, ym)).sort((p, q) => p.date < q.date ? 1 : -1).map(m => `<div class="line-item"><span class="line-date">${formatShortDate(m.date)}</span><span class="line-text"><span class="line-label">${m.amount > 0 ? 'Added' : 'Taken out'}</span>${m.note ? `<span class="line-note">${esc(m.note)}</span>` : ''}</span><span class="line-amount mono">${m.amount > 0 ? '+' : '-'}${money(Math.abs(m.amount))}</span><button class="del-btn" data-delmove="${l.key}:${m.id}" aria-label="Remove">&times;</button></div>`).join('')}${es.map(e => entryHTML(e, true)).join('')}${edit(l)}</div></details>`; }).join('') || `<div class="empty-state">No sinking funds in ${ymName(ym)}.</div>`}</div>
     ${later.length ? `<div class="section-title">Starting later</div><div class="card">${later.map(({ l, m, start }) => { return books.lines[l.key]
       ? `<button class="bline" data-line="${l.key}" data-line-month="${m}"><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">Starts ${ymName(m)} with ${money(start)}</span></span><span class="mono">${money(amtAt(l, m) || 0)}</span><span class="chev">&rsaquo;</span></button>` : ''; }).join('')}</div>` : ''}`;
 }
@@ -1231,7 +1401,7 @@ function editLine(key, month){
     ${l ? '' : `<label class="field-label" for="fGroup">Section</label><select id="fGroup">${GROUPS.map((g, i) => `<option value="${i}">${esc(g)}</option>`).join('')}</select>`}
     <label class="field-label" for="fAmt">Amount each month</label><input type="text" id="fAmt" inputmode="decimal" value="${cur === null ? '' : cur.toFixed(2)}">
     <label class="field-label" for="fType">Kind</label><select id="fType"><option value="month">Regular monthly line</option><option value="fund">Sinking fund (builds up)</option></select>
-    <div id="fStartWrap" hidden><label class="field-label" for="fStart" id="fStartLabel"></label><input type="text" id="fStart" inputmode="decimal"></div>
+    <div id="fStartWrap" hidden><label class="field-label" for="fStart" id="fStartLabel"></label><input type="text" id="fStart" inputmode="decimal"><label class="tick"><input type="checkbox" id="fApart"${l && l.apart ? ' checked' : ''}> <span>Kept in a separate account, not in my cash</span></label></div>
     <label class="field-label" for="fFrom">Changes start in</label><select id="fFrom">${months}</select><div class="cat-hint" id="fHint"></div>
     <div id="fJoin"></div>`, l ? 'Save' : 'Add');
   let kindTouched = false, joinTouched = false, startOf = null;
@@ -1269,7 +1439,7 @@ function editLine(key, month){
     if (isNaN(start)) return formErr('Enter what\u2019s already in the fund, or 0.');
     if (!l) {
       const group = +$('fGroup').value, rec = { label: name, group, order: Date.now(), bucket: group === 0 ? 'giving' : group === GROUPS.length - 1 ? 'saving' : 'spending', v: { [from]: amt } };
-      if (fund) { rec.f = { [from]: start }; rec.early = false; }
+      if (fund) { rec.f = { [from]: start }; rec.early = false; if ($('fApart').checked) rec.apart = true; }
       closeForm(); saveToBooks([['lines', newId('u'), rec]], 'Budget saved'); return;
     }
     const raw = books.lines[key], list = []; let rec = Object.assign({}, raw, { label: name });
@@ -1277,6 +1447,7 @@ function editLine(key, month){
     const p = period(from), fMap = asMap(l.f, 'start', 'stop');
     if (fund !== isFund(l, from)) rec = withFund(rec, l, fromMonth(fMap, from, fund ? start : 'stop'));
     else if (fund && p && p.start !== start) rec = withFund(rec, l, Object.assign(fMap, { [p.from]: start }));
+    if (fund && $('fApart').checked !== l.apart) rec = Object.assign({}, rec, { apart: $('fApart').checked });
     if ($('fOwn') && $('fOwn').checked) rec.j = fromMonth(asMap(l.j, 'to', 'own'), from, 'own');
     $('fJoin').querySelectorAll('[data-join]').forEach(b => {
       const x = lineFor(b.dataset.join); if (!x || b.checked === (joinedTo(x, from) === l)) return;
@@ -1303,6 +1474,9 @@ function editIncome(){
 
 // ---------- NET WORTH tab ----------
 function renderWorth(){
+  return (needsSignIn() || !hasPlan() ? '' : segHTML('worthview', [['list','Net worth'],['house','House payoff']], worthView)) + (worthView === 'house' ? renderPayoff() : renderWorthList());
+}
+function renderWorthList(){
   if (needsSignIn() || booksState === 'refused' && !checkList().length || !hasPlan() && !checkList().length) return notReadyHTML('Net worth');
   const c = checkList(), a = c[c.length-1], p = c[c.length-2], f = c[0];
   if (!a) return `<div class="card"><div class="empty-state">No check-ins yet.</div><button class="add-btn" data-check="">New check-in</button></div>`;
@@ -1323,15 +1497,21 @@ function checkForm(id){
   let date = old ? old.date : todayISO(), note = old ? old.note : '';
   let rows = groupsOnly ? NW_PARTS.map(p => ({ id: p.k, g: p.k, label: 'Total', raw: old[p.k].toFixed(2) }))
     : accountList().filter(a => old ? a.id in old.accts : !a.off).map(a => ({ id: a.id, g: a.g, label: a.label, raw: ((src && num2(src[a.id])) || 0).toFixed(2) }));
-  const removed = [];
+  const removed = [], L = needsSignIn() ? null : loanInfo(); let homeValue = L && L.value && !old ? L.value.toFixed(2) : '', homeUsed = false;
   const read = () => { rows.forEach(r => { const e = $('ac_' + r.id); if (e) r.raw = e.value; }); if ($('cDate')) { date = $('cDate').value; note = $('cNote').value; } };
   const draw = () => {
     openForm(old ? 'Edit check-in' : 'New check-in', `${old ? '' : `<div class="sub">Starts with last time's balances. Change what's different.</div>`}
       <label class="field-label" for="cDate">Date</label><input type="date" id="cDate" value="${date}">
-      ${NW_PARTS.map(g => `<div class="group-head"><span class="section-title">${g.label}</span>${groupsOnly ? '' : `<button class="account-btn" data-addacct="${g.k}">Add account</button>`}</div>${rows.filter(r => r.g === g.k).map(r => `<div class="acct"><label for="ac_${r.id}">${esc(r.label)}</label><input type="text" inputmode="decimal" id="ac_${r.id}" value="${esc(r.raw)}">${old ? '' : `<button class="del-btn" data-rmacct="${r.id}" aria-label="Remove ${esc(r.label)}">&times;</button>`}</div>`).join('')}`).join('')}
+      ${NW_PARTS.map(g => `<div class="group-head"><span class="section-title">${g.label}</span>${groupsOnly ? '' : `<button class="account-btn" data-addacct="${g.k}">Add account</button>`}</div>${rows.filter(r => r.g === g.k).map(r => `<div class="acct"><label for="ac_${r.id}">${esc(r.label)}</label><input type="text" inputmode="decimal" id="ac_${r.id}" value="${esc(r.raw)}">${old ? '' : `<button class="del-btn" data-rmacct="${r.id}" aria-label="Remove ${esc(r.label)}">&times;</button>`}</div>`).join('')}${g.k === 'house' && L && rows.some(r => r.g === 'house') ? `<div class="acct"><label for="cHome">Home value<span class="line-note" id="cHomeNote"></span></label><input type="text" inputmode="decimal" id="cHome" placeholder="Optional" value="${esc(homeValue)}"></div>` : ''}`).join('')}
       <label class="field-label" for="cNote">Note <span class="opt">(optional)</span></label><input type="text" id="cNote" value="${esc(note)}"><div class="kv total"><span>Total</span><span class="mono" id="cTotal"></span></div>`, 'Save');
     const total = () => { read(); const t = sum(rows, r => parseMoney(r.raw)); $('cTotal').textContent = isNaN(t) ? '\u2014' : money(t); };
     total(); rows.forEach(r => { $('ac_' + r.id).oninput = total; });
+    if ($('cHome')) {
+      const row = rows.find(r => r.g === 'house'), owed = () => loanOwed(L, /^\d{4}-\d{2}-\d{2}$/.test($('cDate').value) ? $('cDate').value : todayISO());
+      const note = () => { $('cHomeNote').textContent = `Fills in the equity: value minus the ${money(owed())} you owe`; };
+      const fill = () => { homeValue = $('cHome').value; const v = parseMoney(homeValue); if (v > 0) { homeUsed = true; $('ac_' + row.id).value = cents(v - owed()).toFixed(2); total(); } };
+      note(); $('cHome').oninput = fill; $('cDate').onchange = () => { note(); if (homeUsed) fill(); };
+    }
     document.querySelectorAll('[data-addacct]').forEach(b => { b.onclick = () => { read(); addAccount(b.dataset.addacct); }; });
     document.querySelectorAll('[data-rmacct]').forEach(b => { b.onclick = () => { read(); removed.push(b.dataset.rmacct); rows = rows.filter(r => r.id !== b.dataset.rmacct); draw(); }; });
     $('mOk').onclick = () => {
@@ -1345,6 +1525,7 @@ function checkForm(id){
       const list = rows.filter(r => r.isNew).map(r => ['accounts', r.id, { g: r.g, label: r.label, order: Date.now() }]);
       removed.forEach(rid => { if (books.accounts[rid]) list.push(['accounts', rid, Object.assign({}, books.accounts[rid], { off: true })]); });
       list.push(['checks', id || newId('c'), rec]);
+      if (homeUsed && parseMoney(homeValue) > 0) { const raw = books.lines[L.key]; list.push(['lines', L.key, Object.assign({}, raw, { loan: Object.assign({}, raw.loan, { value: parseMoney(homeValue) }) })]); }
       closeForm(); saveToBooks(list, 'Check-in saved');
     };
   };
@@ -1421,9 +1602,11 @@ function render(toTop){
   const y = window.scrollY, open = Array.from(document.querySelectorAll('[data-hist][open]')).map(d => d.dataset.hist);
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
   document.querySelector('.summary').hidden = activeTab !== 'log';
+  charts = {};
   $('content').innerHTML = TABS[activeTab]();
   if (activeTab === 'log') attachLogHandlers(); else attachDeleteHandlers();
-  if (activeTab === 'data') attachDataHandlers();
+  if (activeTab === 'data' || activeTab === 'worth') attachDataHandlers();
+  if (activeTab === 'worth') attachPayoffHandlers();
   if ($('loadSetup')) $('loadSetup').onclick = () => $('restoreFile').click();
   if ($('editIncome')) $('editIncome').onclick = editIncome;
   document.querySelectorAll('[data-hist]').forEach(d => { if (open.indexOf(d.dataset.hist) !== -1) d.open = true; });
@@ -1437,11 +1620,14 @@ $('content').addEventListener('click', e => {
     if (k === 'month') { const [y, m] = ymAdd(`${monthCursor.y}-${String(monthCursor.m+1).padStart(2,'0')}`, +n).split('-').map(Number); monthCursor = { y, m: m - 1 }; }
     else if (k === 'year') yearCursor += +n; else if (k === 'fund') fundMonth = ymAdd(fundMonth || currentYM(), +n); else if (k === 'budget') budgetYear += +n; else dataYear += +n;
     render(); }
-  else if (t = at('[data-seg]')) { const [k, v] = t.dataset.seg.split(':'); if (k === 'view') trackView = v; else worthMode = v; render(); }
+  else if (t = at('[data-seg]')) { const [k, v] = t.dataset.seg.split(':'); if (k === 'view') trackView = v; else if (k === 'worthview') worthView = v; else worthMode = v; render(); }
   else if (t = at('[data-jump-month]')) { monthCursor = { y: yearCursor, m: +t.dataset.jumpMonth }; trackView = 'month'; render(true); }
   else if (t = at('[data-track]')) toggleTrack(t.dataset.track);
-  else if (t = at('[data-funds]')) { fundMonth = t.dataset.funds; activeTab = 'funds'; render(true); }
   else if (t = at('[data-line]')) editLine(t.dataset.line, t.dataset.lineMonth || (activeTab === 'funds' ? fundMonth || currentYM() : ''));
+  else if (t = at('[data-fundmove]')) moveForm(t.dataset.fundmove);
+  else if (t = at('[data-delmove]')) { const [k, id] = t.dataset.delmove.split(':'); openModal({ title: 'Undo this?', text: 'The fund goes back to what it was before, for both of you.', confirmLabel: 'Undo it', onConfirm: () => { const raw = books.lines[k], a = Object.assign({}, raw.adds); delete a[id]; saveToBooks([['lines', k, Object.assign({}, raw, { adds: a })]], 'Undone'); } }); }
+  else if (t = at('[data-loan]')) loanForm(t.dataset.loan);
+  else if (t = at('[data-delloan]')) removeLoanItem(t.dataset.delloan);
   else if (t = at('[data-check]')) checkForm(t.dataset.check);
   else if (t = at('[data-delcheck]')) { const id = t.dataset.delcheck, c = checkList().find(x => x.id === id); if (c) openModal({ title: `Remove the ${longDate(c.date)} check-in?`, text: "This removes it for both of you. This can't be undone.", confirmLabel: 'Remove', onConfirm: () => saveToBooks([['checks', id, null]], 'Check-in removed') }); }
 });
@@ -1629,7 +1815,8 @@ document.getElementById('signOutBtn').onclick = () => {
     confirmLabel: 'Sign out',
     onConfirm: () => {
       signOutHere();
-      if (!booksWaiting()) { books = Object.assign(emptyBooks(), { lines: books.lines }); saveBooks(); }
+      if (!booksWaiting()) { books = Object.assign(emptyBooks(), { lines: books.lines });
+        Object.keys(books.lines).forEach(k => { if (books.lines[k].loan) { books.lines[k] = Object.assign({}, books.lines[k]); delete books.lines[k].loan; } }); saveBooks(); }
       booksState = 'unknown';
       setSyncStatus('signedout'); showSignIn(); refreshView(true);
     }
