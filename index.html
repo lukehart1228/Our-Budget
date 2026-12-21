@@ -215,6 +215,13 @@
   .sw i::after{ content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; }
   .sw[aria-checked="true"] i{ background:var(--action); }
   .sw[aria-checked="true"] i::after{ left:21px; }
+  .bar-row-top .line-note, .bline .line-note{ display:block; }
+  .sw.joined{ justify-content:center; font-size:24px; color:var(--ink2); }
+  .joiner{ margin-top:16px; border-top:1px solid var(--line); }
+  .joiner summary{ min-height:48px; display:flex; align-items:center; font-weight:700; color:var(--action); cursor:pointer; }
+  .tick{ display:flex; align-items:center; gap:12px; min-height:48px; font-size:18px; }
+  .tick input{ width:24px; height:24px; flex-shrink:0; accent-color:var(--action); }
+  .tick .mono{ margin-left:auto; }
   .summary[hidden]{ display:none; }
   .warn{ color:var(--over-ink); }
   .chart-title + .seg{ margin-top:8px; }
@@ -352,7 +359,7 @@ const FIREBASE_API_KEY = "AIzaSyBo8MRSRRcloucOBDxZC0n_wEeCoSvxgXw";
 
 // Shown at the bottom of the page so you can tell which copy a phone is
 // running. Change it every time this file changes.
-const PAGE_VERSION = '2026-12-21.3';
+const PAGE_VERSION = '2026-12-21.4';
 
 // ---- built-in 2026 categories ----
 // Only used until the budget has been loaded into the locked database. New
@@ -591,15 +598,23 @@ function normalizeLine(key, r){
   const v = Object.keys(r.v).filter(m => YM_OK.test(m)).sort().map(m => ({ from: m, amt: r.v[m] === 'stop' ? null : num2(r.v[m]) })).filter(x => x.amt === null || !isNaN(x.amt));
   if (!v.length) return null;
   const t = isObj(r.t) ? Object.keys(r.t).filter(m => YM_OK.test(m)).sort().map(m => ({ from: m, on: r.t[m] === true })) : [];
-  const group = Math.min(GROUPS.length - 1, Math.max(0, Math.round(num2(r.group)) || 0)), fund = r.type === 'fund';
-  return { key, label: r.label, group, fund, v, t, order: num2(r.order) || 0, pretax: r.pretax === true,
-    bucket: SPLIT.some(s => s.k === r.bucket) ? r.bucket : 'spending',
-    start: fund ? num2(r.start) || 0 : 0, anchor: fund ? (YM_OK.test(r.anchor) ? r.anchor : v[0].from) : '', fundFrom: fund && YM_OK.test(r.fundFrom) ? r.fundFrom : '' };
+  const group = Math.min(GROUPS.length - 1, Math.max(0, Math.round(num2(r.group)) || 0));
+  // Sinking fund or regular, by the month it changed: a number is what was in
+  // the fund at the start of that month, "stop" makes it a regular line again.
+  // Lines from the setup file say the same thing with type/start/anchor.
+  const months = o => Object.keys(o).filter(m => YM_OK.test(m)).sort();
+  let f = [], early = false;
+  if (isObj(r.f)) { early = r.early === true; f = months(r.f).map(m => ({ from: m, start: r.f[m] === 'stop' ? null : num2(r.f[m]) || 0 })); }
+  else if (r.type === 'fund') { early = !YM_OK.test(r.fundFrom || ''); f = [{ from: YM_OK.test(r.anchor || '') ? r.anchor : v[0].from, start: num2(r.start) || 0 }]; }
+  // j = logged together with another line, by the month that started.
+  const j = isObj(r.j) ? months(r.j).map(m => ({ from: m, to: r.j[m] === 'own' ? '' : String(r.j[m]) })) : [];
+  return { key, label: r.label, group, v, t, f, early, j, order: num2(r.order) || 0, pretax: r.pretax === true,
+    bucket: SPLIT.some(s => s.k === r.bucket) ? r.bucket : 'spending' };
 }
 // Until the plan has been loaded, the app runs on the built-in 2026 list.
 const BUILT_IN = CATEGORIES.map((c, i) => c.type === 'pool'
-  ? { key:c.key, label:c.label, group:0, fund:true, v:[{from:'2000-01',amt:c.monthlyContribution}], t:[], order:i, bucket:'spending', start:c.startingBalance, anchor:c.poolAnchorYM, fundFrom:'' }
-  : { key:c.key, label:c.label, group:0, fund:false, v:[{from:'2000-01',amt:c.budget}], t:[], order:i, bucket:'spending', start:0, anchor:'', fundFrom:'' });
+  ? { key:c.key, label:c.label, group:0, v:[{from:'2000-01',amt:c.monthlyContribution}], t:[], f:[{from:c.poolAnchorYM,start:c.startingBalance}], early:true, j:[], order:i, bucket:'spending' }
+  : { key:c.key, label:c.label, group:0, v:[{from:'2000-01',amt:c.budget}], t:[], f:[], early:false, j:[], order:i, bucket:'spending' });
 let linesMemo = { rev: -1, list: [] };
 function hasPlan(){ return Object.keys(books.lines).length > 0; }
 function allLines(){
@@ -613,8 +628,18 @@ function lineFor(key){ return allLines().find(l => l.key === key) || null; }
 function catLabel(key){ const l = lineFor(key); if (l) return l.label; const c = ALL_CATEGORIES.find(x => x.key === key); return c ? c.label : 'Other'; }
 function amtAt(l, ym){ let r = null; l.v.forEach(x => { if (x.from <= ym) r = x.amt; }); return r; }
 function trackedAt(l, ym){ let on = true; l.t.forEach(x => { if (x.from <= ym) on = x.on; }); return on; }
-// A line can become a sinking fund part way through its life (fundFrom).
-function isFund(l, ym){ return l.fund && !(l.fundFrom && ym < l.fundFrom); }
+const newestAt = (list, ym) => { let r = null; list.forEach(x => { if (x.from <= ym) r = x; }); return r; };
+// early: Car and House Maintenance were funds before their first counted month.
+function isFund(l, ym){ const p = newestAt(l.f, ym); return p ? p.start !== null : l.early && l.f.length > 0; }
+// The line this one is logged together with that month, or null. A line only
+// joins a regular line that's in the budget and isn't itself joined to another.
+function joinedTo(l, ym){
+  const own = newestAt(l.j, ym); if (!own || !own.to || own.to === l.key || isFund(l, ym)) return null;
+  const h = lineFor(own.to); if (!h || isFund(h, ym) || amtAt(h, ym) === null) return null;
+  const up = newestAt(h.j, ym); return up && up.to ? null : h;
+}
+const membersOf = (l, ym) => allLines().filter(x => x.j.length && joinedTo(x, ym) === l);
+const onAt = (l, ym) => trackedAt(joinedTo(l, ym) || l, ym);
 function sum(list, f){ return list.reduce((s, x) => s + f(x), 0); }
 function yearMonths(y){ return MONTH_SHORT.map((_, i) => `${y}-${String(i+1).padStart(2,'0')}`); }
 function ymAdd(ym, n){ const t = +ym.slice(0,4) * 12 + +ym.slice(5) - 1 + n; return `${Math.floor(t/12)}-${String(t % 12 + 1).padStart(2,'0')}`; }
@@ -624,19 +649,24 @@ function spentIn(key, ym){
   if (spentMemo.of !== expenses) { const map = {}; expenses.forEach(e => { const k = e.category + '|' + e.date.slice(0,7); map[k] = (map[k] || 0) + e.amount; }); spentMemo = { of: expenses, map }; }
   return spentMemo.map[key + '|' + ym] || 0;
 }
-const lineBudget = (l, ym) => trackedAt(l, ym) ? amtAt(l, ym) || 0 : 0;
-const lineSpent = (l, ym) => trackedAt(l, ym) ? spentIn(l.key, ym) : 0;
-const inMonth = (l, ym) => trackedAt(l, ym) && (amtAt(l, ym) !== null || spentIn(l.key, ym) > 0);
+// A line's numbers in Track include whatever is logged together with it.
+const lineBudget = (l, ym) => !trackedAt(l, ym) || joinedTo(l, ym) ? 0 : (amtAt(l, ym) || 0) + sum(membersOf(l, ym), x => amtAt(x, ym) || 0);
+const lineSpent = (l, ym) => !trackedAt(l, ym) || joinedTo(l, ym) ? 0 : spentIn(l.key, ym) + sum(membersOf(l, ym), x => spentIn(x.key, ym));
+const inMonth = (l, ym) => trackedAt(l, ym) && !joinedTo(l, ym) && (amtAt(l, ym) !== null || spentIn(l.key, ym) > 0);
 const monthBudget = ym => sum(allLines(), l => isFund(l, ym) ? 0 : lineBudget(l, ym));
 const monthSpent = ym => sum(allLines(), l => isFund(l, ym) ? 0 : lineSpent(l, ym));
 // The header and the Year tab's month bars have always counted entries under
 // the old "Personal Spending" category too, so 2026 keeps adding up the same.
 const monthSpentAll = ym => monthSpent(ym) + sum(expenses.filter(e => e.date.startsWith(ym) && !lineFor(e.category)), e => e.amount);
-function fundAdded(l, ym){ return isFund(l, ym) && ym >= l.anchor ? amtAt(l, ym) || 0 : 0; }
+function fundAdded(l, ym){ const p = newestAt(l.f, ym); return p && p.start !== null ? amtAt(l, ym) || 0 : 0; }
+// Entries count against the fund from this month on ('' = all of them).
+function fundSince(l, ym){ const p = newestAt(l.f, ym); return !p || (l.early && p === l.f[0]) ? '' : p.from; }
 function fundBalance(l, ym){
-  let b = l.start;
-  for (let m = l.anchor; m <= ym; m = ymAdd(m, 1)) b += fundAdded(l, m);
-  return b - sum(expenses.filter(e => { const m = e.date.slice(0,7); return e.category === l.key && m <= ym && (!l.fundFrom || m >= l.fundFrom); }), e => e.amount);
+  if (!isFund(l, ym)) return 0;
+  const p = newestAt(l.f, ym), since = fundSince(l, ym);
+  let b = (p || l.f[0]).start;
+  if (p) for (let m = p.from; m <= ym; m = ymAdd(m, 1)) b += fundAdded(l, m);
+  return b - sum(expenses.filter(e => { const m = e.date.slice(0,7); return e.category === l.key && m <= ym && m >= since; }), e => e.amount);
 }
 
 // ---------- income and the tax estimate ----------
@@ -986,18 +1016,19 @@ function todayListHTML(){
 // The categories you track in the month of the date that's picked.
 function logMonth(){ const d = document.getElementById('dateInput').value; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0,7) : currentYM(); }
 function fillCategories(){
-  const ym = logMonth(), el = document.getElementById('categorySelect'), list = allLines().filter(l => trackedAt(l, ym) && amtAt(l, ym) !== null);
+  const ym = logMonth(), el = document.getElementById('categorySelect'), list = allLines().filter(l => trackedAt(l, ym) && amtAt(l, ym) !== null && !joinedTo(l, ym));
   const opts = ls => ls.map(l => `<option value="${l.key}">${esc(l.label)}</option>`).join('');
   const html = hasPlan() ? GROUPS.map((g, i) => { const ls = list.filter(l => l.group === i); return ls.length ? `<optgroup label="${esc(g)}">${opts(ls)}</optgroup>` : ''; }).join('') : opts(list);
   if (el._html !== html) { el.innerHTML = html; el._html = html; }
-  el.value = list.some(l => l.key === draft.category) ? draft.category : (list.some(l => l.key === 'groceries') ? 'groceries' : (list[0] || {}).key || '');
+  const picked = lineFor(draft.category), host = picked && joinedTo(picked, ym), want = host ? host.key : draft.category;
+  el.value = list.some(l => l.key === want) ? want : (list.some(l => l.key === 'groceries') ? 'groceries' : (list[0] || {}).key || '');
   updateCatHint();
 }
 function updateCatHint(){
   const l = lineFor(document.getElementById('categorySelect').value), ym = logMonth(), hint = document.getElementById('catHint');
   if (!l) hint.textContent = 'Nothing is switched on to track. Turn something on in Budget.';
   else if (isFund(l, ym)) hint.textContent = `${l.label}: ${money(fundBalance(l, ym))} available`;
-  else hint.textContent = `${l.label}: ${formatMoney(spentIn(l.key, ym))} of ${formatMoney(amtAt(l, ym) || 0)} spent ${ym === currentYM() ? 'this month' : 'in ' + ymName(ym)}`;
+  else hint.textContent = `${[l].concat(membersOf(l, ym)).map(x => x.label).join(', ')}: ${formatMoney(lineSpent(l, ym))} of ${formatMoney(lineBudget(l, ym))} spent ${ym === currentYM() ? 'this month' : 'in ' + ymName(ym)}`;
 }
 
 function attachLogHandlers(){
@@ -1095,6 +1126,7 @@ function renderTrack(){
   const seg = segHTML('view', [['month','Month'],['year','Year']], trackView);
   return seg + (trackView === 'month' ? renderMonth() : renderYear());
 }
+function comboLabel(l, ym){ const m = membersOf(l, ym); return esc(l.label) + (m.length ? `<span class="line-note">with ${esc(m.map(x => x.label).join(', '))}</span>` : ''); }
 function entryHTML(e, dated){
   return `
     <div class="line-item">
@@ -1108,11 +1140,11 @@ function entryHTML(e, dated){
 function renderMonth(){
   const ym = `${monthCursor.y}-${String(monthCursor.m+1).padStart(2,'0')}`, shown = allLines().filter(l => inMonth(l, ym) && !isFund(l, ym)), funds = fundsIn(ym);
   const entries = expenses.filter(e => e.date.startsWith(ym)).sort((a,b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
-  const off = sum(allLines().filter(l => !trackedAt(l, ym) && !isFund(l, ym)), l => amtAt(l, ym) || 0);
+  const off = sum(allLines().filter(l => !onAt(l, ym) && !isFund(l, ym)), l => amtAt(l, ym) || 0);
   return `
     <div class="card">${navHTML('month', ymName(ym))}${budgetBarHTML('Total spent', monthSpent(ym), monthBudget(ym))}</div>
     <div class="section-title">By category vs. budget</div>
-    <div class="card">${shown.map(l => budgetBarHTML(esc(l.label), spentIn(l.key, ym), amtAt(l, ym) || 0)).join('') || '<div class="empty-state">Nothing tracked this month.</div>'}</div>
+    <div class="card">${shown.map(l => budgetBarHTML(comboLabel(l, ym), lineSpent(l, ym), lineBudget(l, ym))).join('') || '<div class="empty-state">Nothing tracked this month.</div>'}</div>
     ${funds.length ? `<div class="card"><button class="bline" data-funds="${ym}"><span class="line-text"><span class="line-label">Sinking funds</span><span class="line-note">Spent this month, not in the total above</span></span><span class="mono">${money(sum(funds, l => spentIn(l.key, ym)))}</span><span class="chev">&rsaquo;</span></button></div>` : ''}
     ${off > 0 ? `<div class="card">${kv('Not tracked', money(off), "In the budget, but you don't log it")}</div>` : ''}
     <div class="section-title">Entries</div>
@@ -1134,20 +1166,20 @@ function renderYear(){
 // Every sinking fund, whether or not its Track switch is on. You log what you
 // spend from them on the Log tab like anything else.
 let fundMonth = null;            // null = this month
-function fundsIn(ym){ return allLines().filter(l => isFund(l, ym) && ym >= l.anchor && (amtAt(l, ym) !== null || spentIn(l.key, ym) > 0 || Math.abs(fundBalance(l, ym)) > .004)); }
+function fundsIn(ym){ return allLines().filter(l => isFund(l, ym) && newestAt(l.f, ym) && (amtAt(l, ym) !== null || spentIn(l.key, ym) > 0 || Math.abs(fundBalance(l, ym)) > .004)); }
 function renderFunds(){
   const ym = fundMonth || currentYM(), y = ym.slice(0,4), list = fundsIn(ym), upTo = yearMonths(y).filter(m => m <= ym);
-  const later = allLines().filter(l => l.fund && l.anchor > ym && l.v.some(v => v.amt !== null && v.from >= l.anchor));
+  const later = allLines().filter(l => list.indexOf(l) === -1).map(l => { const p = l.f.find(x => x.from > ym && x.start !== null); if (!p) return null; const v = amtAt(l, p.from) !== null ? p : l.v.find(x => x.from > p.from && x.amt !== null); return v ? { l, m: v.from, start: p.start } : null; }).filter(Boolean);
   const added = sum(list, l => fundAdded(l, ym)), spent = sum(list, l => spentIn(l.key, ym));
   const edit = l => books.lines[l.key] ? `<button class="account-btn" data-line="${l.key}">Change amount or balance</button>` : '';
   return `
     <div class="card">${navHTML('fund', ymName(ym))}<div class="sub">${ym > currentYM() ? 'In all your funds by the end of the month, if nothing else is spent' : ym === currentYM() ? 'In all your funds' : 'In all your funds at the end of the month'}</div><div class="big mono">${money(sum(list, l => fundBalance(l, ym)))}</div><div class="sub">${money(added)} added, ${money(spent)} spent this month</div></div>
     <div class="section-title">Your funds</div><div class="section-sub">Tap one to see what's been spent from it.</div>
     <div class="card">${list.map(l => {
-      const es = expenses.filter(e => e.category === l.key && e.date.slice(0,7) <= ym && e.date.startsWith(y) && (!l.fundFrom || e.date.slice(0,7) >= l.fundFrom)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt), bal = fundBalance(l, ym);
+      const es = expenses.filter(e => e.category === l.key && e.date.slice(0,7) <= ym && e.date.startsWith(y) && e.date.slice(0,7) >= fundSince(l, ym)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt), bal = fundBalance(l, ym);
       return `<details class="hist" data-hist="fund_${l.key}" data-fund="${l.key}"><summary><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">+${money(fundAdded(l, ym))} this month${spentIn(l.key, ym) > 0 ? `, ${money(spentIn(l.key, ym))} spent` : ''}</span></span><span class="mono${bal < -.004 ? ' warn' : ''}">${money(bal)}</span></summary><div class="hist-body">${kv(`Added in ${y}`, money(sum(upTo, m => fundAdded(l, m))))}${kv(`Spent in ${y}`, money(sum(es, e => e.amount)))}${es.map(e => entryHTML(e, true)).join('')}${edit(l)}</div></details>`; }).join('') || `<div class="empty-state">No sinking funds in ${ymName(ym)}.</div>`}</div>
-    ${later.length ? `<div class="section-title">Starting later</div><div class="card">${later.map(l => { const first = l.v.find(v => v.amt !== null && v.from >= l.anchor) || {}, m = first.from > l.anchor ? first.from : l.anchor; return books.lines[l.key]
-      ? `<button class="bline" data-line="${l.key}" data-line-month="${m}"><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">Starts ${ymName(m)} with ${money(l.start)}</span></span><span class="mono">${money(amtAt(l, m) || 0)}</span><span class="chev">&rsaquo;</span></button>` : ''; }).join('')}</div>` : ''}`;
+    ${later.length ? `<div class="section-title">Starting later</div><div class="card">${later.map(({ l, m, start }) => { return books.lines[l.key]
+      ? `<button class="bline" data-line="${l.key}" data-line-month="${m}"><span class="line-text"><span class="line-label">${esc(l.label)}</span><span class="line-note">Starts ${ymName(m)} with ${money(start)}</span></span><span class="mono">${money(amtAt(l, m) || 0)}</span><span class="chev">&rsaquo;</span></button>` : ''; }).join('')}</div>` : ''}`;
 }
 
 // ---------- BUDGET tab ----------
@@ -1165,14 +1197,14 @@ function renderBudget(){
   const ym = budgetMonth(), lines = allLines(), total = sum(lines, l => amtAt(l, ym) || 0), T = taxes(budgetYear, ym);
   let h = `<div class="card">${navHTML('budget', budgetYear)}<div class="sub">Budget for ${ymName(ym)}</div><div class="big mono">${money(total)}</div>`;
   if (T) { const left = cents(T.net / 12 - total); h += `<div class="sub">${money(T.net / 12)} a month after taxes. <b class="${left < 0 ? 'warn' : ''}">${left < 0 ? money(-left) + ' more than you bring home' : money(left) + ' not assigned yet'}</b></div>`; }
-  h += `</div><div class="section-sub" style="margin-top:12px"><b>Switch on:</b> you can log to it and follow it. <b>Off:</b> it only counts in the budget. Sinking funds always show in Funds.<br>Tap a name or amount to change it.</div>`;
+  h += `</div><div class="section-sub" style="margin-top:12px"><b>Switch on:</b> you can log to it and follow it. <b>Off:</b> it only counts in the budget. Sinking funds always show in Funds.<br>Tap a line to change it, make it a sinking fund, or log other lines together with it.</div>`;
   GROUPS.forEach((g, i) => {
     const ls = lines.filter(l => l.group === i && (amtAt(l, ym) !== null || l.v.some(v => v.amt !== null && v.from > ym && v.from.startsWith(String(budgetYear)))));
     if (!ls.length) return;
     h += `<div class="group-head"><span class="section-title">${esc(g)}</span><span class="mono">${money(sum(ls, l => amtAt(l, ym) || 0))}</span></div><div class="card">${ls.map(l => {
-      const next = l.v.find(v => v.from > ym && v.from.startsWith(String(budgetYear))), a = amtAt(l, ym), on = trackedAt(l, ym);
-      const sub = [isFund(l, ym) ? 'Sinking fund' : '', next ? (next.amt === null ? `stops in ${ymName(next.from)}` : `${money(next.amt)} from ${ymName(next.from)}`) : ''].filter(Boolean).join(' \u00b7 ');
-      return `<div class="brow"><button class="sw" role="switch" aria-checked="${on}" aria-label="Track ${esc(l.label)}" data-track="${l.key}"><i></i></button><button class="bline" data-line="${l.key}"><span class="line-text"><span class="line-label">${esc(l.label)}</span>${sub ? `<span class="line-note">${sub}</span>` : ''}</span><span class="mono">${a === null ? '\u2014' : money(a)}</span><span class="chev">&rsaquo;</span></button></div>`;
+      const next = l.v.find(v => v.from > ym && v.from.startsWith(String(budgetYear))), a = amtAt(l, ym), on = trackedAt(l, ym), host = joinedTo(l, ym), mem = membersOf(l, ym);
+      const sub = [isFund(l, ym) ? 'Sinking fund' : '', host ? `Logged with ${esc(host.label)}` : '', mem.length ? `Includes ${esc(mem.map(x => x.label).join(', '))} when you log` : '', next ? (next.amt === null ? `stops in ${ymName(next.from)}` : `${money(next.amt)} from ${ymName(next.from)}`) : ''].filter(Boolean).join(' \u00b7 ');
+      return `<div class="brow">${host ? '<span class="sw joined" aria-hidden="true">\u21B3</span>' : `<button class="sw" role="switch" aria-checked="${on}" aria-label="Track ${esc(l.label)}" data-track="${l.key}"><i></i></button>`}<button class="bline" data-line="${l.key}"><span class="line-text"><span class="line-label">${esc(l.label)}</span>${sub ? `<span class="line-note">${sub}</span>` : ''}</span><span class="mono">${a === null ? '\u2014' : money(a)}</span><span class="chev">&rsaquo;</span></button></div>`;
     }).join('')}</div>`;
   });
   h += `<button class="add-line" data-line="">Add a line</button><div class="section-title">Where it goes</div><div class="card">${splitHTML(ym)}</div>`;
@@ -1185,38 +1217,73 @@ function toggleTrack(key){
   saveToBooks([['lines', key, Object.assign({}, raw, { t: Object.assign({}, raw.t, { [ym]: on }) })]], `${l.label}: ${on ? '' : 'not '}tracked from ${ymName(ym)}`);
   const b = document.querySelector(`[data-track="${key}"]`); if (b) b.focus({ preventScroll: true });
 }
+// Changes a month-by-month setting from one month on, replacing any later ones.
+function fromMonth(map, from, value){ const out = {}; Object.keys(map).forEach(m => { if (m < from) out[m] = map[m]; }); out[from] = value; return out; }
+const asMap = (list, k, none) => { const o = {}; list.forEach(x => { o[x.from] = x[k] === null || x[k] === '' ? none : x[k]; }); return o; };
+// The record for a line with its fund history rewritten in the current form.
+function withFund(rec, l, f){ const out = Object.assign({}, rec, { f, early: l.early }); ['type', 'start', 'anchor', 'fundFrom'].forEach(k => { delete out[k]; }); return out; }
 function editLine(key, month){
   const l = key ? lineFor(key) : null, ym = month || budgetMonth(), firstYear = ym.slice(0,4), cur = l ? amtAt(l, ym) : null;
   if (key && !books.lines[key]) return;
   let months = ''; for (let i = 0, m = `${firstYear}-01`; i < 24; i++, m = ymAdd(m, 1)) months += `<option value="${m}"${m === ym ? ' selected' : ''}>${ymName(m)}</option>`;
   openForm(l ? esc(l.label) : 'Add a budget line', `
     <label class="field-label" for="fName">Name</label><input type="text" id="fName" value="${l ? esc(l.label) : ''}">
-    ${l ? '' : `<label class="field-label" for="fGroup">Section</label><select id="fGroup">${GROUPS.map((g, i) => `<option value="${i}">${esc(g)}</option>`).join('')}</select>
-    <label class="field-label" for="fType">Kind</label><select id="fType"><option value="month">Regular monthly line</option><option value="fund">Sinking fund (builds up)</option></select>`}
+    ${l ? '' : `<label class="field-label" for="fGroup">Section</label><select id="fGroup">${GROUPS.map((g, i) => `<option value="${i}">${esc(g)}</option>`).join('')}</select>`}
     <label class="field-label" for="fAmt">Amount each month</label><input type="text" id="fAmt" inputmode="decimal" value="${cur === null ? '' : cur.toFixed(2)}">
-    <label class="field-label" for="fFrom">Starting</label><select id="fFrom">${months}</select><div class="cat-hint" id="fHint"></div>
-    <div id="fStartWrap"${l && l.fund ? '' : ' hidden'}><label class="field-label" for="fStart">${l && l.fund ? `Already in the fund when it started (${ymName(l.anchor)})` : 'Already in the fund'}</label><input type="text" id="fStart" inputmode="decimal" value="${(l ? l.start : 0).toFixed(2)}"></div>`, l ? 'Save' : 'Add');
-  const hint = () => { const f = $('fFrom').value, next = l && l.v.find(v => v.from > f);
-    $('fHint').textContent = (f < currentYM() ? 'This also changes months that have already gone by. ' : '') + (next ? `Lasts until ${ymName(next.from)}, which has its own amount${next.amt === null ? '' : ` (${money(next.amt)})`}.` : 'Applies from that month on.'); };
-  hint(); $('fFrom').onchange = hint;
-  if (!l) $('fType').onchange = () => { $('fStartWrap').hidden = $('fType').value !== 'fund'; };
+    <label class="field-label" for="fType">Kind</label><select id="fType"><option value="month">Regular monthly line</option><option value="fund">Sinking fund (builds up)</option></select>
+    <div id="fStartWrap" hidden><label class="field-label" for="fStart" id="fStartLabel"></label><input type="text" id="fStart" inputmode="decimal"></div>
+    <label class="field-label" for="fFrom">Changes start in</label><select id="fFrom">${months}</select><div class="cat-hint" id="fHint"></div>
+    <div id="fJoin"></div>`, l ? 'Save' : 'Add');
+  let kindTouched = false, joinTouched = false, startOf = null;
+  const period = f => l && isFund(l, f) ? newestAt(l.f, f) || l.f[0] : null;
+  const refresh = () => {
+    const f = $('fFrom').value;
+    if (l && !kindTouched) $('fType').value = isFund(l, f) ? 'fund' : 'month';
+    const fund = $('fType').value === 'fund', p = period(f);
+    $('fStartWrap').hidden = !fund;
+    const which = p ? p.from : f;
+    if (fund && startOf !== (p ? 'p' : 'n') + which) { if (startOf === null || p || startOf[0] === 'p') $('fStart').value = (p ? p.start : 0).toFixed(2); startOf = (p ? 'p' : 'n') + which; $('fStartLabel').textContent = p ? `Already in it when it started (${ymName(which)})` : `Already in it at the start of ${ymName(which)}`; }
+    const next = l && l.v.find(v => v.from > f), bits = [];
+    if (f < currentYM()) bits.push('This also changes months that have already gone by.');
+    if (l && !fund && isFund(l, f)) bits.push(`The ${money(fundBalance(l, f < currentYM() ? f : currentYM()))} in this fund will no longer be shown.`);
+    bits.push(next ? `The amount lasts until ${ymName(next.from)}, which has its own${next.amt === null ? '' : ` (${money(next.amt)})`}.` : 'Applies from that month on.');
+    $('fHint').textContent = bits.join(' ');
+    // Which other lines are logged together with this one.
+    if (!l || fund) { $('fJoin').innerHTML = ''; return; }
+    if (joinTouched && $('fJoin').innerHTML) return;
+    const host = joinedTo(l, f);
+    if (host) { $('fJoin').innerHTML = `<div class="field-label">Logged together with ${esc(host.label)}</div><label class="tick"><input type="checkbox" id="fOwn"> Log it on its own again</label>`; }
+    else {
+      const can = allLines().filter(x => x !== l && books.lines[x.key] && !isFund(x, f) && amtAt(x, f) !== null && !membersOf(x, f).length && (!joinedTo(x, f) || joinedTo(x, f) === l)).sort((p, q) => (q.group === l.group) - (p.group === l.group)), inn = can.filter(x => joinedTo(x, f) === l);
+      $('fJoin').innerHTML = can.length && amtAt(l, f) !== null ? `<details class="joiner"${inn.length ? ' open' : ''}><summary>Log other lines together with this one</summary><div class="cat-hint">For receipts you don't want to split. In Log and Track you'll see one category with the budgets added up. Each line keeps its own amount here.</div>${can.map(x => `<label class="tick"><input type="checkbox" data-join="${x.key}"${inn.indexOf(x) !== -1 ? ' checked' : ''}> <span>${esc(x.label)}</span><span class="mono">${money(amtAt(x, f))}</span></label>`).join('')}</details>` : '';
+    }
+    $('fJoin').querySelectorAll('input').forEach(b => { b.onchange = () => { joinTouched = true; }; });
+  };
+  refresh();
+  $('fFrom').onchange = refresh;
+  $('fType').onchange = () => { kindTouched = true; refresh(); };
   $('mOk').onclick = () => {
-    const name = $('fName').value.trim(), from = $('fFrom').value, amt = parseMoney($('fAmt').value), fund = l ? l.fund : $('fType').value === 'fund', start = fund ? parseMoney($('fStart').value) : 0;
+    const name = $('fName').value.trim(), from = $('fFrom').value, amt = parseMoney($('fAmt').value), fund = $('fType').value === 'fund', start = fund ? parseMoney($('fStart').value) : 0;
     if (!name) return formErr('Give it a name.');
     if (!(amt >= 0) && !(l && cur === null && !$('fAmt').value.trim())) return formErr('Enter an amount of $0 or more.');
     if (isNaN(start)) return formErr('Enter what\u2019s already in the fund, or 0.');
-    let id = key, rec;
-    if (l) {
-      const raw = books.lines[key];
-      rec = Object.assign({}, raw, { label: name });
-      if (fund) rec.start = start;
-      if (!isNaN(amt) && amtAt(l, from) !== amt) rec.v = Object.assign({}, raw.v, { [from]: amt });
-    } else {
-      const group = +$('fGroup').value; id = newId('u');
-      rec = { label: name, group, order: Date.now(), type: fund ? 'fund' : 'month', bucket: group === 0 ? 'giving' : group === GROUPS.length - 1 ? 'saving' : 'spending', v: { [from]: amt } };
-      if (fund) { rec.start = start; rec.anchor = from; }
+    if (!l) {
+      const group = +$('fGroup').value, rec = { label: name, group, order: Date.now(), bucket: group === 0 ? 'giving' : group === GROUPS.length - 1 ? 'saving' : 'spending', v: { [from]: amt } };
+      if (fund) { rec.f = { [from]: start }; rec.early = false; }
+      closeForm(); saveToBooks([['lines', newId('u'), rec]], 'Budget saved'); return;
     }
-    closeForm(); saveToBooks([['lines', id, rec]], 'Budget saved');
+    const raw = books.lines[key], list = []; let rec = Object.assign({}, raw, { label: name });
+    if (!isNaN(amt) && amtAt(l, from) !== amt) rec.v = Object.assign({}, raw.v, { [from]: amt });
+    const p = period(from), fMap = asMap(l.f, 'start', 'stop');
+    if (fund !== isFund(l, from)) rec = withFund(rec, l, fromMonth(fMap, from, fund ? start : 'stop'));
+    else if (fund && p && p.start !== start) rec = withFund(rec, l, Object.assign(fMap, { [p.from]: start }));
+    if ($('fOwn') && $('fOwn').checked) rec.j = fromMonth(asMap(l.j, 'to', 'own'), from, 'own');
+    $('fJoin').querySelectorAll('[data-join]').forEach(b => {
+      const x = lineFor(b.dataset.join); if (!x || b.checked === (joinedTo(x, from) === l)) return;
+      list.push(['lines', x.key, Object.assign({}, books.lines[x.key], { j: fromMonth(asMap(x.j, 'to', 'own'), from, b.checked ? l.key : 'own') })]);
+    });
+    list.unshift(['lines', key, rec]);
+    closeForm(); saveToBooks(list, 'Budget saved');
   };
   if (l) {
     $('mExtra').innerHTML = `<div class="modal-extra"><button class="account-btn" id="fStop">Stop this line from the month above</button></div>`;
@@ -1325,7 +1392,7 @@ function renderData(){
   const c = checkList(), thisYear = now().getFullYear(), ym = dataYear === thisYear ? currentYM() : `${dataYear}-${dataYear > thisYear ? '01' : '12'}`, lines = allLines(), ms = yearMonths(dataYear);
   const cats = lines.filter(l => ms.some(m => inMonth(l, m))); if (dataCat !== 'all' && !cats.some(l => l.key === dataCat)) dataCat = 'all';
   const byGroup = GROUPS.map((g, i) => [g, sum(lines.filter(l => l.group === i), l => amtAt(l, ym) || 0)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
-  const funds = lines.filter(l => isFund(l, ym) && ym >= l.anchor && (amtAt(l, ym) !== null || fundBalance(l, ym) > 0)).map(l => [l.label, fundBalance(l, ym)]).sort((a, b) => b[1] - a[1]);
+  const funds = fundsIn(ym).map(l => [l.label, fundBalance(l, ym)]).sort((a, b) => b[1] - a[1]);
   const tiles = [...new Set(c.map(x => x.date.slice(0,4)))].map(Y => { const last = c.filter(x => x.date.startsWith(Y)).pop(), prev = c.filter(x => x.date < Y + '-01-01').pop() || c[0]; return last === prev ? '' : `<div class="tile"><div class="mono">${signed(worthOf(last) - worthOf(prev))}</div><div class="sub">${Y}: ${prev.date.startsWith(Y) ? formatShortDate(prev.date) : longDate(prev.date)} to ${formatShortDate(last.date)}</div></div>`; }).join('');
   return `${c.length ? `<div class="section-title" style="margin-top:4px">Net worth</div>
     <div class="card"><div class="chart-title">Net worth over time</div>${segHTML('worth', [['total','Total'],['parts','By part']], worthMode)}${worthChart()}</div>
