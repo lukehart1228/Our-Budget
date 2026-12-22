@@ -9,11 +9,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script>
+// The theme is chosen per phone, in the budget app. Set here, before
+// anything is drawn, so a dark page never flashes white.
+(function(){ try { var t = localStorage.getItem('budget_theme_v1'); if (t === 'auto') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {} })();
+</script>
 <style>
   /* Same palette (Navy and brass) and scale as the budget app. */
   :root{ --bar:#172A45; --bar-text:#F5F1E6; --brand:#E2B556; --ink:#16233A; --ink2:#525D6E; --paper:#EEF0F3; --card:#FFFFFF;
          --line:#DCE1E8; --action:#1F5F9E; --action-text:#FFFFFF; --pass:#1F5F9E; --over-ink:#A44A12; --focus:#E2B556; }
   *{ box-sizing:border-box; }
+  :root[data-theme="dark"]{ color-scheme:dark; --bar:#0E1A2C; --ink:#E9EDF3; --ink2:#A7B2C2; --paper:#0A111B; --card:#162233; --line:#2A394E; --action:#74B4F3; --action-text:#0B1626; --pass:#74B4F3; --over-ink:#F2A672; }
+
   html,body{ margin:0; padding:0; }
   body{ background:var(--paper); color:var(--ink); font:18px/1.4 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing:antialiased; }
   .bar{ background:var(--bar); color:var(--bar-text); padding:env(safe-area-inset-top, 0px) 16px 0; }

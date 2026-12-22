@@ -18,6 +18,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script>
+// The theme is chosen per phone, at the bottom of the page. Set here, before
+// anything is drawn, so a dark page never flashes white.
+(function(){ try { var t = localStorage.getItem('budget_theme_v1'); if (t === 'auto') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {} })();
+</script>
 <style>
   /* Formatting from the Shop Floor's rules (sf-style-2026-10-20.1), in the budget's own palette.
      Text: 44 total · 22 card title · 18 body · 16 second line · 14 labels; nothing under 13.
@@ -229,6 +234,18 @@
   .chart-title + .seg{ margin-top:8px; }
   .chart + .key{ margin-top:8px; }
   .acct .del-btn{ margin-left:-8px; margin-right:-10px; }
+  /* Chart colors, then the dark theme: the same roles re-stepped for a dark page. */
+  :root{ --c1:#257de0; --c2:#f47230; --c3:#00b894; --c4:#f2a600; }
+  :root[data-theme="dark"]{ color-scheme:dark; --bar:#0E1A2C; --bar-text:#F5F1E6; --bar-dim:#A3B3CA; --brand:#E2B556; --tab-mark:#E2B556; --pill:#1F3353; --pill-text:#D0DAE8; --ink:#E9EDF3; --ink2:#A7B2C2; --paper:#0A111B; --card:#162233; --line:#2A394E; --edge:#6B7A8F; --button-border:#3D4D63; --action:#74B4F3; --action-text:#0B1626; --fill:#4C93DD; --over:#E0793A; --over-ink:#F2A672; --waiting:#E2B556; --waiting-text:#16233A; --offline:#4B3A2A; --offline-text:#F5F1E6; --note-bg:#3A2E12; --note-ink:#F4D98F; --focus:#E2B556; --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; }
+  [data-theme="dark"] .sticky-top{ box-shadow:0 1px 0 var(--line); }
+  [data-theme="dark"] .toast, [data-theme="dark"] .tip{ background:#2B3D58; }
+  [data-theme="dark"] .modal-overlay{ background:rgba(0,0,0,.7); }
+  [data-theme="dark"] .modal-box{ border:1px solid var(--line); }
+  [data-theme="dark"] .seg button.on{ background:#3A4D68; }
+  [data-theme="dark"] select{ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23A7B2C2' stroke-width='2'/%3E%3C/svg%3E"); }
+  .theme{ padding:16px 16px 0; }
+  .theme-label{ font-size:14px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--ink2); margin-bottom:4px; }
+  .theme .seg{ margin-bottom:0; }
 </style>
 </head>
 <body>
@@ -274,6 +291,7 @@
     <span class="account-text" id="accountText"></span>
     <button class="account-btn" id="signOutBtn" type="button">Sign out</button>
   </div>
+  <div class="theme"><div class="theme-label" id="themeLabel">Theme</div><div class="seg" role="group" aria-labelledby="themeLabel"><button type="button" data-theme-pick="light">Light</button><button type="button" data-theme-pick="dark">Dark</button><button type="button" data-theme-pick="auto">Match phone</button></div></div>
   <div class="version" id="versionLine"></div>
 </div>
 <div id="modalRoot"></div>
@@ -361,7 +379,7 @@ const FIREBASE_API_KEY = "AIzaSyBo8MRSRRcloucOBDxZC0n_wEeCoSvxgXw";
 
 // Shown at the bottom of the page so you can tell which copy a phone is
 // running. Change it every time this file changes.
-const PAGE_VERSION = '2026-12-21.9';
+const PAGE_VERSION = '2026-12-21.10';
 
 // ---- built-in 2026 categories ----
 // Only used until the budget has been loaded into the locked database. New
@@ -511,8 +529,8 @@ const BOOKS_PENDING_KEY = 'budget_books_pending_v1';
 const ID_OK = /^[A-Za-z0-9_-]{1,100}$/;
 const YM_OK = /^\d{4}-(0[1-9]|1[0-2])$/;
 const GROUPS = ['Giving','House & utilities','Vehicle','Living','Medical','Fun & other','Savings'];
-const NW_PARTS = [ {k:'cash',label:'Cash',c:'#257de0'}, {k:'ret',label:'Retirement',c:'#f47230'}, {k:'house',label:'House equity',c:'#00b894'}, {k:'kids',label:"Kids' accounts",c:'#f2a600'} ];
-const SPLIT = [ {k:'spending',label:'Spending',c:'#257de0'}, {k:'giving',label:'Giving',c:'#f47230'}, {k:'saving',label:'Saving',c:'#00b894'} ];
+const NW_PARTS = [ {k:'cash',label:'Cash',c:'var(--c1)'}, {k:'ret',label:'Retirement',c:'var(--c2)'}, {k:'house',label:'House equity',c:'var(--c3)'}, {k:'kids',label:"Kids' accounts",c:'var(--c4)'} ];
+const SPLIT = [ {k:'spending',label:'Spending',c:'var(--c1)'}, {k:'giving',label:'Giving',c:'var(--c2)'}, {k:'saving',label:'Saving',c:'var(--c3)'} ];
 
 function emptyBooks(){ return { lines:{}, income:{}, tax:{}, accounts:{}, checks:{} }; }
 function isObj(v){ return !!v && typeof v === 'object' && !Array.isArray(v); }
@@ -1151,11 +1169,11 @@ function whatIfHTML(L){
 }
 function payoffChart(plan, bare){
   const long = bare.months > plan.months ? bare : plan, n = Math.max(1, long.months), g = chartGrid(Math.max(1, plan.path[0][1])), x = i => CL + (CW-CL-CR) * i / n; let s = g.svg;
-  const y0 = +long.path[0][0].slice(0,4), step = Math.max(1, Math.ceil(n / 12 / 5)); for (let Y = y0 + step; ; Y += step) { const i = (Y - y0) * 12 - (+long.path[0][0].slice(5) - 1); if (i > n) break; s += `<line x1="${x(i)}" x2="${x(i)}" y1="${CH-CB}" y2="${CH-CB+4}" stroke="#8590A0"/><text x="${Math.min(x(i), CW-16)}" y="${CH-6}" text-anchor="middle">${Y}</text>`; }
-  const line = (p, c) => `<polyline points="${p.path.map((q, i) => `${x(i).toFixed(1)},${g.y(q[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
-  s += line(bare, '#f47230') + line(plan, '#257de0');
+  const y0 = +long.path[0][0].slice(0,4), step = Math.max(1, Math.ceil(n / 12 / 5)); for (let Y = y0 + step; ; Y += step) { const i = (Y - y0) * 12 - (+long.path[0][0].slice(5) - 1); if (i > n) break; s += `<line x1="${x(i)}" x2="${x(i)}" y1="${CH-CB}" y2="${CH-CB+4}" style="stroke:var(--edge)"/><text x="${Math.min(x(i), CW-16)}" y="${CH-6}" text-anchor="middle">${Y}</text>`; }
+  const line = (p, c) => `<polyline points="${p.path.map((q, i) => `${x(i).toFixed(1)},${g.y(q[1]).toFixed(1)}`).join(' ')}" fill="none" style="stroke:${c}" stroke-width="2" stroke-linejoin="round"/>`;
+  s += line(bare, 'var(--c2)') + line(plan, 'var(--c1)');
   const at = (p, i) => i < p.path.length ? p.path[i][1] : 0;
-  return chartHTML('chLoan', s, long.path.map((q, i) => ({ x: x(i), h: `<b>${ymName(q[0])}</b>Your plan: ${dollars(at(plan, i))}<br>No extra: ${dollars(at(bare, i))}` })), 'House loan balance over time') + `<div class="key"><span style="--c:#257de0">Your plan</span><span style="--c:#f47230">No extra from here</span></div>`;
+  return chartHTML('chLoan', s, long.path.map((q, i) => ({ x: x(i), h: `<b>${ymName(q[0])}</b>Your plan: ${dollars(at(plan, i))}<br>No extra: ${dollars(at(bare, i))}` })), 'House loan balance over time') + `<div class="key"><span style="--c:var(--c1)">Your plan</span><span style="--c:var(--c2)">No extra from here</span></div>`;
 }
 function renderPayoff(){
   if (needsSignIn() || !hasPlan()) return notReadyHTML('House payoff');
@@ -1550,26 +1568,26 @@ const axisMoney = v => v >= 1000 ? '$' + (v / 1000).toLocaleString('en-US', { ma
 function chartGrid(max){
   const raw = max / 5 || 1, p = 10 ** Math.floor(Math.log10(raw)), step = [1,2,2.5,5,10].find(k => k * p >= raw * .9999) * p, top = Math.ceil(max / step - 1e-9) * step || step;
   const y = v => CT + (CH - CT - CB) * (1 - v / top); let svg = '';
-  for (let v = 0; v <= top + step / 1e6; v += step) svg += `<line x1="${CL}" x2="${CW-CR}" y1="${y(v)}" y2="${y(v)}" stroke="#DCE1E8"/><text x="${CL-6}" y="${y(v)+4}" text-anchor="end">${axisMoney(Math.round(v * 100) / 100)}</text>`;
+  for (let v = 0; v <= top + step / 1e6; v += step) svg += `<line x1="${CL}" x2="${CW-CR}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${CL-6}" y="${y(v)+4}" text-anchor="end">${axisMoney(Math.round(v * 100) / 100)}</text>`;
   return { svg, y };
 }
-function chartHTML(id, svg, points, label){ charts[id] = points; return `<div class="chart" id="${id}"><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${esc(label)}">${svg}<line class="xh" y1="${CT}" y2="${CH-CB}" stroke="#525D6E" visibility="hidden"/></svg><div class="tip"></div></div>`; }
+function chartHTML(id, svg, points, label){ charts[id] = points; return `<div class="chart" id="${id}"><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${esc(label)}">${svg}<line class="xh" y1="${CT}" y2="${CH-CB}" style="stroke:var(--ink2)" visibility="hidden"/></svg><div class="tip"></div></div>`; }
 function worthChart(){
   const c = checkList(); if (c.length < 2) return '<div class="empty-state">Shows up after two check-ins.</div>';
   const first = c[0].date, last = c[c.length-1].date, span = daysBetween(first, last), x = d => CL + (CW-CL-CR) * daysBetween(first, d) / span, g = chartGrid(Math.max(1, ...c.map(worthOf))), y = v => g.y(Math.max(0, v)); let s = g.svg;
   const years = []; for (let Y = +first.slice(0,4) + 1; `${Y}-01-01` <= last; Y++) years.push(Y);
-  const every = Math.ceil(years.length / 5); years.filter((_, i) => i % every === 0).forEach(Y => { const X = x(`${Y}-01-01`); s += `<line x1="${X}" x2="${X}" y1="${CH-CB}" y2="${CH-CB+4}" stroke="#8590A0"/><text x="${Math.min(X, CW-20)}" y="${CH-6}" text-anchor="middle">Jan ${Y}</text>`; });
+  const every = Math.ceil(years.length / 5); years.filter((_, i) => i % every === 0).forEach(Y => { const X = x(`${Y}-01-01`); s += `<line x1="${X}" x2="${X}" y1="${CH-CB}" y2="${CH-CB+4}" style="stroke:var(--edge)"/><text x="${Math.min(X, CW-20)}" y="${CH-6}" text-anchor="middle">Jan ${Y}</text>`; });
   const pt = (d, v) => `${x(d).toFixed(1)},${y(v).toFixed(1)}`;
-  if (worthMode === 'total') { const p = c.map(e => pt(e.date, worthOf(e))), e = p[p.length-1].split(','); s += `<polygon points="${CL},${y(0)} ${p.join(' ')} ${CW-CR},${y(0)}" fill="#1F5F9E" opacity=".1"/><polyline points="${p.join(' ')}" fill="none" stroke="#1F5F9E" stroke-width="2" stroke-linejoin="round"/><circle cx="${e[0]}" cy="${e[1]}" r="4" fill="#1F5F9E" stroke="#fff" stroke-width="2"/>`; }
-  else { const base = c.map(() => 0); ['house','cash','ret','kids'].forEach(k => { const lo = c.map((e, i) => pt(e.date, base[i])); c.forEach((e, i) => { base[i] += e[k]; }); const hi = c.map((e, i) => pt(e.date, base[i])); s += `<polygon points="${lo.join(' ')} ${hi.slice().reverse().join(' ')}" fill="${NW_PARTS.find(p => p.k === k).c}"/>${k === 'kids' ? '' : `<polyline points="${hi.join(' ')}" fill="none" stroke="#fff" stroke-width="2"/>`}`; }); }
+  if (worthMode === 'total') { const p = c.map(e => pt(e.date, worthOf(e))), e = p[p.length-1].split(','); s += `<polygon points="${CL},${y(0)} ${p.join(' ')} ${CW-CR},${y(0)}" style="fill:var(--fill)" opacity=".1"/><polyline points="${p.join(' ')}" fill="none" style="stroke:var(--fill)" stroke-width="2" stroke-linejoin="round"/><circle cx="${e[0]}" cy="${e[1]}" r="4" style="fill:var(--fill);stroke:var(--card)" stroke-width="2"/>`; }
+  else { const base = c.map(() => 0); ['house','ret','cash','kids'].forEach(k => { const lo = c.map((e, i) => pt(e.date, base[i])); c.forEach((e, i) => { base[i] += e[k]; }); const hi = c.map((e, i) => pt(e.date, base[i])); s += `<polygon points="${lo.join(' ')} ${hi.slice().reverse().join(' ')}" style="fill:${NW_PARTS.find(p => p.k === k).c}"/>${k === 'kids' ? '' : `<polyline points="${hi.join(' ')}" fill="none" style="stroke:var(--card)" stroke-width="2"/>`}`; }); }
   return chartHTML('chWorth', s, c.map(e => ({ x: x(e.date), h: `<b>${money(worthOf(e))}</b>${longDate(e.date)}${worthMode === 'total' ? '' : NW_PARTS.map(p => `<br>${p.label}: ${dollars(e[p.k])}`).join('')}` })), 'Net worth over time') + (worthMode === 'total' ? '' : `<div class="key">${NW_PARTS.map(p => `<span style="--c:${p.c}">${p.label}</span>`).join('')}</div>`);
 }
 function spendChart(){
   const ms = yearMonths(dataYear), l = dataCat === 'all' ? null : lineFor(dataCat), S = ms.map(m => l ? lineSpent(l, m) : monthSpent(m)), B = ms.map(m => l ? lineBudget(l, m) : monthBudget(m));
   const g = chartGrid(Math.max(1, ...S, ...B)), y = g.y, bw = (CW-CL-CR) / 12, w = 16; let s = g.svg;
   ms.forEach((m, i) => { const cx = CL + bw * (i + .5), h = y(0) - y(S[i]), r = Math.min(4, h), over = S[i] > B[i] + .004;
-    if (h > 0) s += `<path d="M${cx-w/2},${y(0)}v${-(h-r)}q0,${-r} ${r},${-r}h${w-2*r}q${r},0 ${r},${r}v${h-r}z" fill="${over ? '#C2571A' : '#1F5F9E'}"/>`;
-    s += `<line x1="${cx-bw/2+2}" x2="${cx+bw/2-2}" y1="${y(B[i])}" y2="${y(B[i])}" stroke="#16233A" stroke-width="2"/><text x="${cx}" y="${CH-6}" text-anchor="middle">${MONTH_SHORT[i][0]}</text>`; });
+    if (h > 0) s += `<path d="M${cx-w/2},${y(0)}v${-(h-r)}q0,${-r} ${r},${-r}h${w-2*r}q${r},0 ${r},${r}v${h-r}z" style="fill:var(${over ? '--over' : '--fill'})"/>`;
+    s += `<line x1="${cx-bw/2+2}" x2="${cx+bw/2-2}" y1="${y(B[i])}" y2="${y(B[i])}" style="stroke:var(--ink)" stroke-width="2"/><text x="${cx}" y="${CH-6}" text-anchor="middle">${MONTH_SHORT[i][0]}</text>`; });
   return chartHTML('chSpend', s, ms.map((m, i) => ({ x: CL + bw * (i + .5), h: `<b>${money(S[i])}</b>${ymName(m)}<br>Budget ${money(B[i])}<br>${S[i] > B[i] + .004 ? money(S[i]-B[i]) + ' over' : money(B[i]-S[i]) + ' left'}` })), 'Spending by month against budget');
 }
 function rowsHTML(rows){ const max = Math.max(1, ...rows.map(r => r[1])); return rows.map(r => `<div class="hbar"><div class="hbar-top"><span>${esc(r[0])}</span><span class="mono">${money(r[1])}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(0, r[1] / max * 100)}%"></div></div></div>`).join(''); }
@@ -1585,7 +1603,7 @@ function renderData(){
     <div class="card"><div class="chart-title">Net worth over time</div>${segHTML('worth', [['total','Total'],['parts','By part']], worthMode)}${worthChart()}</div>
     ${tiles ? `<div class="tiles">${tiles}</div>` : ''}` : ''}
     <div class="section-title">Budget</div>
-    <div class="card">${navHTML('data', dataYear)}<div class="chart-title">Spending by month</div><div class="sub" style="margin-bottom:8px">The dark line is that month's budget. Orange is over.</div><select id="dataCat" aria-label="Category"><option value="all">Everything you track</option>${cats.map(l => `<option value="${l.key}"${l.key === dataCat ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select>${spendChart()}</div>
+    <div class="card">${navHTML('data', dataYear)}<div class="chart-title">Spending by month</div><div class="sub" style="margin-bottom:8px">The line across each bar is that month's budget. Orange is over.</div><select id="dataCat" aria-label="Category"><option value="all">Everything you track</option>${cats.map(l => `<option value="${l.key}"${l.key === dataCat ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select>${spendChart()}</div>
     ${hasPlan() && byGroup.length ? `<div class="card"><div class="chart-title" style="margin-bottom:12px">Monthly budget by section, ${ymName(ym)}</div>${rowsHTML(byGroup)}</div>` : ''}
     ${hasPlan() && incomeFor(dataYear).length ? `<div class="card"><div class="chart-title">Spending, giving, saving</div>${splitHTML(ym)}</div>` : ''}
     ${funds.length ? `<div class="card"><div class="chart-title" style="margin-bottom:12px">Sinking fund balances, ${ymName(ym)}</div>${rowsHTML(funds)}</div>` : ''}`;
@@ -1759,6 +1777,20 @@ document.getElementById('restoreFile').onchange = (ev) => {
   ev.target.value = '';
   if (file) restoreFromFile(file);
 };
+
+// ---------- theme (kept on this phone only, never synced) ----------
+const THEME_KEY = 'budget_theme_v1';
+const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+let themePick = (() => { try { const t = localStorage.getItem(THEME_KEY); return t === 'dark' || t === 'auto' ? t : 'light'; } catch(e){ return 'light'; } })();
+function applyTheme(){
+  const dark = themePick === 'dark' || (themePick === 'auto' && !!darkQuery && darkQuery.matches);
+  if (dark) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme');
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', dark ? '#0E1A2C' : '#172A45');
+  document.querySelectorAll('[data-theme-pick]').forEach(b => { const on = b.dataset.themePick === themePick; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+document.querySelectorAll('[data-theme-pick]').forEach(b => { b.onclick = () => { themePick = b.dataset.themePick; try { localStorage.setItem(THEME_KEY, themePick); } catch(e){} applyTheme(); }; });
+if (darkQuery) { if (darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme); else if (darkQuery.addListener) darkQuery.addListener(applyTheme); }
+applyTheme();
 
 // ---------- sign-in card and sign-out ----------
 const SIGNIN_DEFAULT_TEXT = document.getElementById('signinText').textContent;
