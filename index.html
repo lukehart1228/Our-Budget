@@ -361,7 +361,7 @@ const FIREBASE_API_KEY = "AIzaSyBo8MRSRRcloucOBDxZC0n_wEeCoSvxgXw";
 
 // Shown at the bottom of the page so you can tell which copy a phone is
 // running. Change it every time this file changes.
-const PAGE_VERSION = '2026-12-21.8';
+const PAGE_VERSION = '2026-12-21.9';
 
 // ---- built-in 2026 categories ----
 // Only used until the budget has been loaded into the locked database. New
@@ -1023,7 +1023,8 @@ function logMonth(){ const d = document.getElementById('dateInput').value; retur
 function fillCategories(){
   const ym = logMonth(), el = document.getElementById('categorySelect'), list = allLines().filter(l => trackedAt(l, ym) && amtAt(l, ym) !== null && !joinedTo(l, ym));
   const opts = ls => ls.map(l => `<option value="${l.key}">${esc(l.label)}</option>`).join('');
-  const html = hasPlan() ? GROUPS.map((g, i) => { const ls = list.filter(l => l.group === i); return ls.length ? `<optgroup label="${esc(g)}">${opts(ls)}</optgroup>` : ''; }).join('') : opts(list);
+  const funds = list.filter(l => isFund(l, ym));
+  const html = opts(list.filter(l => !isFund(l, ym))) + (funds.length ? `<optgroup label="Funds">${opts(funds)}</optgroup>` : '');
   if (el._html !== html) { el.innerHTML = html; el._html = html; }
   const picked = lineFor(draft.category), host = picked && joinedTo(picked, ym), want = host ? host.key : draft.category;
   el.value = list.some(l => l.key === want) ? want : (list.some(l => l.key === 'groceries') ? 'groceries' : (list[0] || {}).key || '');
