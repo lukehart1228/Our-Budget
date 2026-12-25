@@ -246,6 +246,20 @@
   .theme{ padding:16px 16px 0; }
   .theme-label{ font-size:14px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--ink2); margin-bottom:4px; }
   .theme .seg{ margin-bottom:0; }
+  .tab{ font-size:16px; }
+  @media (max-width:372px){ .tab{ font-size:15px; padding:0 3px; } }
+  .want-link{ display:flex; align-items:center; min-height:48px; font-weight:700; color:var(--action); overflow-wrap:anywhere; }
+  .want-acts{ display:flex; justify-content:center; gap:16px; margin-top:4px; }
+  .hist-body .add-btn{ margin-top:8px; }
+  .modal-overlay.form{ box-shadow:0 0 0 100vmax rgba(0,0,0,.5); } [data-theme="dark"] .modal-overlay.form{ box-shadow:0 0 0 100vmax rgba(0,0,0,.7); }
+  .form-foot{ position:sticky; bottom:-24px; background:var(--card); padding:1px 0 12px; margin:8px 0 -12px; z-index:1; } .form-foot .modal-actions{ margin-top:8px; }
+  .in-list{ padding-left:12px; margin-left:2px; border-left:3px solid var(--line); margin-bottom:12px; padding-bottom:0; }
+  .in-list > .account-btn{ padding:0; }
+  .in-list details.hist .mono{ font-size:18px; }
+  .line-note.fits{ color:var(--action); font-weight:600; }
+  .hist.where{ margin-top:8px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .hist .chev{ font-size:22px; line-height:1; color:var(--ink2); transition:transform .15s; } .hist[open] > summary .chev{ transform:rotate(90deg); }
+  #wantNudge{ padding:0; text-align:left; } #wantNudge[hidden]{ display:none; }
 </style>
 </head>
 <body>
@@ -261,7 +275,8 @@
       <button class="tab" data-tab="track">Track</button>
       <button class="tab" data-tab="funds">Funds</button>
       <button class="tab" data-tab="budget">Budget</button>
-      <button class="tab" data-tab="worth">Net worth</button>
+      <button class="tab" data-tab="wants">Lists</button>
+      <button class="tab" data-tab="worth">Worth</button>
       <button class="tab" data-tab="data">Data</button>
     </nav>
   </div>
@@ -280,6 +295,7 @@
     <div class="masthead-period" id="mastheadPeriod">&nbsp;</div>
     <div class="masthead-total mono" id="mastheadTotal">$0.00</div>
     <div class="masthead-sub" id="mastheadSub">&nbsp;</div>
+    <button class="account-btn" id="wantNudge" type="button" hidden></button>
   </section>
   <main class="content" id="content"></main>
   <div class="tools">
@@ -346,6 +362,12 @@
                   ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
                   ".validate": "newData.hasChildren(['state'])"
                 }
+              },
+              "wants": {
+                "$id": {
+                  ".write": "auth != null && (auth.uid === 'UID_ONE' || auth.uid === 'UID_TWO')",
+                  ".validate": "newData.hasChildren(['label'])"
+                }
               }
             },
             "networth": {
@@ -379,7 +401,7 @@ const FIREBASE_API_KEY = "AIzaSyBo8MRSRRcloucOBDxZC0n_wEeCoSvxgXw";
 
 // Shown at the bottom of the page so you can tell which copy a phone is
 // running. Change it every time this file changes.
-const PAGE_VERSION = '2026-12-21.10';
+const PAGE_VERSION = '2026-12-25.5';
 
 // ---- built-in 2026 categories ----
 // Only used until the budget has been loaded into the locked database. New
@@ -521,8 +543,9 @@ function notSentNote(verb){
 //             A month uses the newest one that had started by then, so a
 //             change never reaches back into earlier months.
 //   income    yearly income, by year          tax   rates used for the estimate
+//   wants     nice-to-haves (the Wants tab)
 //   accounts  net worth accounts              checks  one row per check-in
-const BOOK_PATHS = { lines: 'plan/lines', income: 'plan/income', tax: 'plan/tax', accounts: 'networth/accounts', checks: 'networth/checks' };
+const BOOK_PATHS = { lines: 'plan/lines', income: 'plan/income', tax: 'plan/tax', accounts: 'networth/accounts', checks: 'networth/checks', wants: 'plan/wants' };
 const BOOK_KINDS = Object.keys(BOOK_PATHS);
 const BOOKS_KEY = 'budget_books_v1';
 const BOOKS_PENDING_KEY = 'budget_books_pending_v1';
@@ -532,7 +555,7 @@ const GROUPS = ['Giving','House & utilities','Vehicle','Living','Medical','Fun &
 const NW_PARTS = [ {k:'cash',label:'Cash',c:'var(--c1)'}, {k:'ret',label:'Retirement',c:'var(--c2)'}, {k:'house',label:'House equity',c:'var(--c3)'}, {k:'kids',label:"Kids' accounts",c:'var(--c4)'} ];
 const SPLIT = [ {k:'spending',label:'Spending',c:'var(--c1)'}, {k:'giving',label:'Giving',c:'var(--c2)'}, {k:'saving',label:'Saving',c:'var(--c3)'} ];
 
-function emptyBooks(){ return { lines:{}, income:{}, tax:{}, accounts:{}, checks:{} }; }
+function emptyBooks(){ return { lines:{}, income:{}, tax:{}, accounts:{}, checks:{}, wants:{} }; }
 function isObj(v){ return !!v && typeof v === 'object' && !Array.isArray(v); }
 function cleanBooks(raw){
   const out = emptyBooks();
@@ -570,13 +593,21 @@ async function saveToBooks(list, message){
   showToast(message);
   if (await sync() === false) showToast(notSentNote('Saved'));
 }
+// The lists came after the rules for everything else. Until the database allows
+// them, they wait on this phone and hold nothing else up.
+let listsRefused = false;
 async function sendBooks(){
   for (const kind of BOOK_KINDS) {
     const keys = Object.keys(booksPending).filter(k => k.split('/')[0] === kind);
     if (!keys.length) continue;
     const batch = {}, body = {};
     keys.forEach(k => { batch[k] = booksPending[k]; body[k.split('/')[1]] = booksPending[k].v; });
-    await firebaseRequest(`/${BOOK_PATHS[kind]}.json`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, true);
+    try { await firebaseRequest(`/${BOOK_PATHS[kind]}.json`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, true); }
+    catch (e) {
+      if (kind !== 'wants' || !e || e.signedOut || (e.status !== 401 && e.status !== 403)) throw e;
+      if (!listsRefused) { listsRefused = true; booksRev++; } continue;
+    }
+    if (kind === 'wants' && listsRefused) { listsRefused = false; booksRev++; }
     keys.forEach(k => { if (booksPending[k] === batch[k]) delete booksPending[k]; });
     saveBooksPending();
   }
@@ -928,6 +959,7 @@ async function syncOnce(opts){
   // The entries are in. Budget and net worth changes still waiting show as such.
   if (booksWaiting() && extra !== 'ok') { setSyncStatus(extra); refreshView(); return false; }
   setSyncStatus(waitingCount() ? 'syncing' : 'synced');
+  if (listsRefused && booksWaiting()) document.getElementById('syncText').textContent = `${waitingCount()} ${changesWord(waitingCount())} saved on this phone`;
   if (sent && hadTrouble) showToast(`Sent ${sent} saved ${changesWord(sent)} to the shared budget`);
   refreshView();
   return true;
@@ -1247,6 +1279,145 @@ function removeLoanItem(which){
   openModal({ title: kind === 'once' ? 'Remove this payment?' : 'Remove this balance?', text: 'This removes it for both of you and works the loan out again without it.', confirmLabel: 'Remove', onConfirm: () => { const o = Object.assign({}, books.lines[key].loan[kind]); delete o[id]; saveLoan({ [kind]: o }, 'Removed'); } });
 }
 
+// ---------- LISTS tab ----------
+// Nice-to-haves, to buy when a month has money left over. Each one is
+// { label, list, price, link, from, note, createdAt, bought }. list = the name of
+// the list it's on. from = the budget line
+// to pay with, or '' for wherever there's room. bought = { date, amount, from,
+// entry } once it's bought, where entry is what was logged for it.
+const LISTS = ['House', 'Kitchen', 'Garden', 'Pool', 'Entertaining', 'Child', 'General'];
+let listView = 'lists';
+// The seven above always show, then any added since, with General kept last.
+function listNames(){
+  const extra = []; wantList().forEach(w => { if (LISTS.indexOf(w.list) === -1 && extra.indexOf(w.list) === -1) extra.push(w.list); });
+  return LISTS.slice(0, -1).concat(extra.sort((a, b) => a.localeCompare(b)), LISTS.slice(-1));
+}
+function wantList(){
+  return Object.keys(books.wants).map(id => { const r = books.wants[id], b = isObj(r.bought) ? r.bought : null;
+    return { id, label: String(r.label || 'Something'), list: String(r.list || 'General'), price: num2(r.price), link: webLink(r.link), from: String(r.from || ''), note: String(r.note || ''), createdAt: num2(r.createdAt) || 0, bought: b && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? { date: b.date, amount: num2(b.amount) || 0, from: String(b.from || ''), entry: String(b.entry || '') } : null }; }).sort((a, b) => a.createdAt - b.createdAt);
+}
+// Only ordinary web addresses are ever opened.
+function webLink(s){
+  s = String(s || '').trim(); if (!s) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+  try { const u = new URL(s); return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.indexOf('.') > 0 ? u.href : ''; } catch(e){ return ''; }
+}
+const linkHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch(e){ return 'link'; } };
+// What each category has left this month, most first. A fund's is its balance.
+function wantRooms(ym){
+  return allLines().filter(l => inMonth(l, ym)).map(l => ({ l, fund: isFund(l, ym), left: cents(isFund(l, ym) ? fundBalance(l, ym) : lineBudget(l, ym) - lineSpent(l, ym)) })).sort((a, b) => b.left - a.left);
+}
+const monthLeft = ym => cents(monthBudget(ym) - monthSpentAll(ym));
+// Where a want could be paid from. A category only counts as having room if
+// the month as a whole does too, so one over-spent category can't be hidden.
+function wantFit(w, rooms, left, ym){
+  const line = w.from && lineFor(w.from), host = line && (joinedTo(line, ym) || line);
+  const room = (host && rooms.find(r => r.l === host)) || rooms.find(r => !r.fund); if (!room) return null;
+  const has = Math.max(0, room.fund ? room.left : Math.min(room.left, left)), capped = !room.fund && room.left > left;
+  if (isNaN(w.price)) return { room, has, ok: false, priced: false };
+  return { room, has, capped, ok: w.price <= has + .004, short: cents(w.price - has), priced: true };
+}
+function daysToGo(){ const d = now(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate(); }
+const daysWords = n => n === 0 ? 'last day of the month' : `${n} ${n === 1 ? 'day' : 'days'} to go`;
+function wantLine(f){
+  const name = esc(f.room.l.label);
+  if (!f.priced) return 'Add a price to see if it fits';
+  if (f.ok) return `Fits in ${name}, ${money(f.has)} left`;
+  if (f.capped && f.room.left >= f.has + f.short) return `${name} has room, but the whole month is ${f.has > 0 ? `${money(f.short)} short` : 'over'}`;
+  return `${money(f.short)} short in ${name}`;
+}
+function wantRow(w, f){
+  return `<details class="hist" data-hist="want_${w.id}"><summary><span class="line-text"><span class="line-label">${esc(w.label)}</span><span class="line-note${f.ok ? ' fits' : ''}">${wantLine(f)}</span></span><span class="mono">${isNaN(w.price) ? '\u2014' : money(w.price)}</span></summary><div class="hist-body">
+    ${w.note ? `<div class="sub">${esc(w.note)}</div>` : ''}${w.link ? `<a class="want-link" href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">Open on ${esc(linkHost(w.link))}</a>` : ''}
+    <button class="add-btn" data-wantbuy="${w.id}">We bought it</button><div class="want-acts"><button class="account-btn" data-want="${w.id}">Edit</button><button class="account-btn" data-wantdel="${w.id}">Remove</button></div></div></details>`;
+}
+function renderWants(){
+  if (needsSignIn() || !hasPlan()) return notReadyHTML('This tab');
+  const ym = currentYM(), left = monthLeft(ym), rooms = wantRooms(ym), togo = daysToGo(), all = wantList(), open = all.filter(w => !w.bought).map(w => ({ w, f: wantFit(w, rooms, left, ym) })).filter(x => x.f);
+  const fits = open.filter(x => x.f.ok).sort((a, b) => b.w.price - a.w.price), later = open.filter(x => x.f.priced && !x.f.ok).sort((a, b) => a.f.short - b.f.short), noPrice = open.filter(x => !x.f.priced), done = all.filter(w => w.bought).sort((a, b) => a.bought.date < b.bought.date ? 1 : -1);
+  const withRoom = rooms.filter(r => !r.fund && r.left > .004), total = sum(open, x => x.f.priced ? x.w.price : 0);
+  const order = fits.concat(later, noPrice), things = n => n === 1 ? '1 thing' : `${n} things`;
+  const oneList = (name, i) => { const mine = order.filter(x => x.w.list === name), ok = mine.filter(x => x.f.ok).length, cost = sum(mine, x => x.f.priced ? x.w.price : 0);
+    return `<details class="hist" data-hist="list_${esc(name)}"><summary><span class="line-text"><span class="line-label">${esc(name)}</span><span class="line-note">${mine.length ? things(mine.length) + (ok ? `, ${ok === 1 ? (mine.length === 1 ? 'fits' : '1 fits') : ok + ' fit'} this month` : '') : 'Nothing yet'}</span></span>${cost ? `<span class="mono">${money(cost)}</span>` : ''}<span class="chev">&rsaquo;</span></summary><div class="hist-body in-list">${mine.map(x => wantRow(x.w, x.f)).join('')}<button class="account-btn" data-want="" data-list="${esc(name)}">Add to ${esc(name)}</button></div></details>`; };
+  const section = (title, sub, list) => list.length ? `<div class="section-title">${title}</div>${sub ? `<div class="section-sub">${sub}</div>` : ''}<div class="card">${list.map(x => wantRow(x.w, x.f)).join('')}</div>` : '';
+  return `
+    <div class="card"><div class="sub">Left in ${ymName(ym)}, ${daysWords(togo)}</div><div class="big mono${left < 0 ? ' warn' : ''}">${money(left)}</div>
+      ${left > 0 && togo > 7 ? '<div class="sub">It\u2019s early yet, so some of this will still get spent.</div>' : left <= 0 ? '<div class="sub">The month is over budget, so nothing extra right now.</div>' : ''}
+      ${withRoom.length && left > 0 ? `<details class="hist where" data-hist="rooms"><summary><span class="line-text"><span class="line-label">Where it is</span></span><span class="chev">&rsaquo;</span></summary><div class="hist-body">${withRoom.map(r => kv(esc(r.l.label), money(r.left))).join('')}${rooms.filter(r => !r.fund && r.left < -.004).map(r => kv(esc(r.l.label), `<span class="warn">${money(r.left)}</span>`, 'Over budget')).join('')}</div></details>` : ''}
+      <button class="add-btn" data-want="">Add something</button></div>
+    ${listsRefused ? '<div class="card"><div class="chart-title">One step left in Firebase</div><div class="sub">Your lists are only on this phone for now. Paste the new rules in Firebase, then tap &#8635; at the top. Everything else keeps syncing as normal.</div></div>' : ''}
+    ${segHTML('listview', [['lists','By list'],['fits','What fits']], listView)}
+    ${listView === 'lists' ? `<div class="card">${listNames().map(oneList).join('')}</div>` : open.length ? '' : '<div class="card"><div class="empty-state">Nothing on your lists yet. Add things as you think of them, even without a price.</div></div>'}
+    ${listView === 'lists' ? '' : section('Fits this month', fits.length > 1 && sum(fits, x => x.w.price) > left ? 'Any one of these fits, but not all of them together.' : '', fits) + section('Not yet', '', later) + section('No price yet', '', noPrice)}
+    ${total > 0 ? `<div class="card">${kv('Everything on your lists', money(total), noPrice.length ? `Not counting ${noPrice.length} without a price` : '')}</div>` : ''}
+    ${done.length ? `<div class="section-title">Bought</div><div class="card">${done.slice(0, 20).map(w => `<details class="hist" data-hist="want_${w.id}"><summary><span class="line-text"><span class="line-label">${esc(w.label)}</span><span class="line-note">${longDate(w.bought.date)}, from ${esc(catLabel(w.bought.from))}</span></span><span class="mono">${money(w.bought.amount)}</span></summary><div class="hist-body"><div class="want-acts"><button class="account-btn" data-wantback="${w.id}">Put it back on ${esc(w.list)}</button><button class="account-btn" data-wantdel="${w.id}">Remove</button></div></div></details>`).join('')}</div>` : ''}`;
+}
+// The lines a want can be paid from: monthly ones on top, funds underneath.
+function wantOptions(ym, cur, showLeft){
+  const rooms = wantRooms(ym), opt = r => `<option value="${r.l.key}"${r.l.key === cur ? ' selected' : ''}>${esc(r.l.label)}${showLeft ? ` (${r.left < 0 ? money(-r.left) + ' over' : money(r.left) + ' left'})` : ''}</option>`;
+  const order = showLeft ? rooms : rooms.slice().sort((a, b) => allLines().indexOf(a.l) - allLines().indexOf(b.l)), funds = order.filter(r => r.fund);
+  return order.filter(r => !r.fund).map(opt).join('') + (funds.length ? `<optgroup label="Funds">${funds.map(opt).join('')}</optgroup>` : '');
+}
+function editWant(id, onto){
+  const w = id ? wantList().find(x => x.id === id) : null, ym = currentYM(); if (id && !w) return;
+  openForm(w ? 'Edit' : 'Add something', `
+    <label class="field-label" for="wName">What is it?</label><input type="text" id="wName" value="${w ? esc(w.label) : ''}">
+    <label class="field-label" for="wList">List</label><select id="wList">${listNames().map(n => `<option${n === (w ? w.list : onto || 'General') ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="+">New list\u2026</option></select><div id="wNewBox" hidden><label class="field-label" for="wNew">Name of the new list</label><input type="text" id="wNew"></div>
+    <label class="field-label" for="wPrice">Price <span class="opt">(optional)</span></label><input type="text" inputmode="decimal" id="wPrice" value="${w && !isNaN(w.price) ? w.price.toFixed(2) : ''}">
+    <label class="field-label" for="wLink">Link <span class="opt">(optional)</span></label><input type="text" inputmode="url" autocapitalize="none" spellcheck="false" id="wLink" value="${w ? esc(w.link) : ''}">
+    <label class="field-label" for="wFrom">Pay for it from</label><select id="wFrom"><option value="">Wherever there's room</option>${wantOptions(ym, w ? w.from : '', false)}</select>
+    <label class="field-label" for="wNote">Note <span class="opt">(optional)</span></label><input type="text" id="wNote" value="${w ? esc(w.note) : ''}">`, w ? 'Save' : 'Add');
+  $('wList').onchange = () => { const add = $('wList').value === '+'; $('wNewBox').hidden = !add; if (add) $('wNew').focus(); };
+  $('mOk').onclick = () => {
+    const label = $('wName').value.trim(), p = $('wPrice').value.trim(), price = p ? parseMoney(p) : NaN, l = $('wLink').value.trim(), link = webLink(l);
+    if (!label) return formErr('What is it? Give it a name.');
+    let list = $('wList').value; if (list === '+') { list = $('wNew').value.trim().slice(0, 40); if (!list) return formErr('Give the new list a name.'); list = listNames().find(n => n.toLowerCase() === list.toLowerCase()) || list; }
+    if (p && !(price >= 0)) return formErr('Enter the price as a number, or leave it blank.');
+    if (l && !link) return formErr('That link doesn\u2019t look right. Copy the whole web address.');
+    const rec = Object.assign({}, w ? books.wants[id] : { createdAt: Date.now() }, { label, list, link, from: $('wFrom').value, note: $('wNote').value.trim() });
+    if (isNaN(price)) delete rec.price; else rec.price = price;
+    closeForm(); saveToBooks([['wants', id || newId('w'), rec]], w ? 'Saved' : `Added to ${list}`);
+  };
+}
+// Buying logs the expense and moves the want to Bought, in one step.
+function buyWant(id){
+  const w = wantList().find(x => x.id === id), ym = currentYM(); if (!w || w.bought) return;
+  const rooms = wantRooms(ym), f = wantFit(w, rooms, monthLeft(ym), ym); if (!f) return;
+  openForm(esc(w.label), `<div class="sub">This logs it for you, so you don't need to add it on the Log tab.</div>
+    <label class="field-label" for="wPaid">What you paid</label><input type="text" inputmode="decimal" id="wPaid" value="${isNaN(w.price) ? '' : w.price.toFixed(2)}">
+    <label class="field-label" for="wPay">Paid from</label><select id="wPay">${wantOptions(ym, f.room.l.key, true)}</select><div class="cat-hint" id="wHint"></div>
+    <label class="field-label" for="wDate">Date</label><input type="date" id="wDate" value="${todayISO()}">`, 'Log it');
+  const hint = () => { const r = rooms.find(x => x.l.key === $('wPay').value), v = parseMoney($('wPaid').value); $('wHint').textContent = !r || !(v > 0) ? '' : r.left - v < -.004 ? `That puts ${r.l.label} ${money(v - r.left)} over.` : `${r.l.label} will have ${money(r.left - v)} left.`; };
+  hint(); $('wPaid').oninput = hint; $('wPay').onchange = hint;
+  $('mOk').onclick = () => {
+    const amount = parseMoney($('wPaid').value), date = $('wDate').value, from = $('wPay').value;
+    if (!(amount > 0)) return formErr('Enter what you paid.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return formErr('Pick a date.');
+    const entry = newId('e');
+    queuePut({ id: entry, amount, category: from, date, note: w.label, createdAt: Date.now() });
+    expenses = withPending(expenses); cacheLocal();
+    closeForm(); saveToBooks([['wants', id, Object.assign({}, books.wants[id], { bought: { date, amount, from, entry } })]], `Logged to ${catLabel(from)}`);
+  };
+}
+function unbuyWant(id){
+  const w = wantList().find(x => x.id === id); if (!w || !w.bought) return;
+  const logged = expenses.some(e => e.id === w.bought.entry);
+  openModal({ title: `Put it back on ${w.list}?`, text: logged ? `This also removes the ${money(w.bought.amount)} that was logged for it.` : 'What was logged for it is already gone.', confirmLabel: 'Put it back', tone: 'safe', onConfirm: () => {
+    if (logged) { queueDelete(w.bought.entry); expenses = expenses.filter(e => e.id !== w.bought.entry); cacheLocal(); }
+    const rec = Object.assign({}, books.wants[id]); delete rec.bought; saveToBooks([['wants', id, rec]], `Back on ${w.list}`); } });
+}
+function removeWant(id){
+  const w = wantList().find(x => x.id === id); if (!w) return;
+  openModal({ title: 'Remove this?', text: `${w.bought ? 'What you logged for it stays. ' : ''}This removes it for both of you.`, confirmLabel: 'Remove', onConfirm: () => saveToBooks([['wants', id, null]], 'Removed') });
+}
+// On the Log tab in the last week of the month, if something on the list fits.
+function wantNudge(){
+  const el = $('wantNudge'); if (!el) return;
+  const ym = currentYM(), togo = daysToGo(), left = monthLeft(ym); let n = 0;
+  if (!needsSignIn() && hasPlan() && togo <= 7 && left > 0) { const rooms = wantRooms(ym); n = wantList().filter(w => !w.bought).filter(w => { const f = wantFit(w, rooms, left, ym); return f && f.ok; }).length; }
+  el.hidden = !n; if (n) el.textContent = `${n} ${n === 1 ? 'thing' : 'things'} on your lists ${n === 1 ? 'fits' : 'fit'} this month`;
+}
+
 // ---------- small helpers for the screens ----------
 const $ = id => document.getElementById(id);
 const newId = p => p + Date.now() + Math.random().toString(36).slice(2,7);
@@ -1264,9 +1435,31 @@ const kv = (l, v, sub, cls) => `<div class="kv${cls ? ' ' + cls : ''}"><span>${l
 // A form in a pop-up. Only Cancel or Save closes it, so a stray tap can't
 // throw away what's been typed.
 function openForm(title, html, okLabel){
-  $('modalRoot').innerHTML = `<div class="modal-overlay form"><div class="modal-box" role="dialog" aria-modal="true"><div class="modal-title">${title}</div>${html}<div class="signin-error" id="mErr" role="alert"></div><div class="modal-actions"><button class="modal-cancel" id="mCancel">Cancel</button><button class="modal-confirm safe" id="mOk">${okLabel}</button></div><div id="mExtra"></div></div></div>`;
+  $('modalRoot').innerHTML = `<div class="modal-overlay form"><div class="modal-box" role="dialog" aria-modal="true"><div class="modal-title">${title}</div>${html}<div class="form-foot"><div class="signin-error" id="mErr" role="alert"></div><div class="modal-actions"><button class="modal-cancel" id="mCancel">Cancel</button><button class="modal-confirm safe" id="mOk">${okLabel}</button></div></div><div id="mExtra"></div></div></div>`;
   $('mCancel').onclick = closeForm;
 }
+// A phone keyboard covers the bottom of the page without telling it. So while
+// someone types in a pop-up form, the form is kept to the part still showing.
+const TYPING = 'input:not([type=checkbox]):not([type=date]):not([type=file]), textarea';
+const cantMeasure = () => !window.visualViewport;
+function fitForm(){
+  const o = document.querySelector('.modal-overlay.form'); if (!o) return;
+  const f = document.activeElement, typing = !!f && o.contains(f) && f.matches(TYPING), touch = matchMedia('(pointer:coarse)').matches, v = window.visualViewport;
+  let top = 0, bottom = 0;
+  if (typing && touch) {
+    if (cantMeasure()) bottom = Math.round(window.innerHeight / 2);
+    else { const c = window.innerHeight - v.height * v.scale - v.offsetTop; if (c > 80 || v.offsetTop > 80) { top = Math.max(0, v.offsetTop); bottom = Math.max(0, c); } }
+  }
+  o.style.top = top + 'px'; o.style.bottom = bottom + 'px';
+  if (!typing) return;
+  const foot = o.querySelector('.form-foot').getBoundingClientRect().height, r = f.getBoundingClientRect(), a = o.getBoundingClientRect();
+  if (r.bottom > a.bottom - foot - 12) o.scrollTop += r.bottom - (a.bottom - foot - 12); else if (r.top < a.top + 36) o.scrollTop -= a.top + 36 - r.top;
+}
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitForm); window.visualViewport.addEventListener('scroll', fitForm); }
+document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('.modal-overlay.form') && e.target.matches(TYPING)) fitForm(); });
+// Wait a moment, so moving from one box to the next doesn't make it jump, and
+// a tap on a button still lands on that button.
+document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('.modal-overlay.form')) setTimeout(fitForm, 250); });
 function closeForm(){ $('modalRoot').innerHTML = ''; }
 const formErr = m => { $('mErr').textContent = m; };
 
@@ -1555,7 +1748,7 @@ function checkForm(id){
   };
   const addAccount = g => {
     openForm(`Add to ${NW_PARTS.find(p => p.k === g).label}`, `<div class="sub">A plain name is enough. Leave out account numbers.</div><label class="field-label" for="nName">Name</label><input type="text" id="nName">`, 'Add');
-    $('mCancel').onclick = draw; $('nName').focus();
+    $('mCancel').onclick = draw;
     $('mOk').onclick = () => { const n = $('nName').value.trim(); if (!n) return formErr('Give it a name.'); rows.push({ id: newId('a'), g, label: n, raw: '0.00', isNew: true }); draw(); };
   };
   draw();
@@ -1619,7 +1812,7 @@ function attachDataHandlers(){
 }
 
 // ---------- main render ----------
-const TABS = { log: renderLog, track: renderTrack, funds: renderFunds, budget: renderBudget, worth: renderWorth, data: renderData };
+const TABS = { log: renderLog, track: renderTrack, funds: renderFunds, budget: renderBudget, worth: renderWorth, data: renderData, wants: renderWants };
 let lastViewSig = '';
 function viewSig(){ return [todayISO(), waitingCount(), booksRev, booksState, needsSignIn(), JSON.stringify(expenses)].join('|'); }
 function render(toTop){
@@ -1634,7 +1827,7 @@ function render(toTop){
   if ($('loadSetup')) $('loadSetup').onclick = () => $('restoreFile').click();
   if ($('editIncome')) $('editIncome').onclick = editIncome;
   document.querySelectorAll('[data-hist]').forEach(d => { if (open.indexOf(d.dataset.hist) !== -1) d.open = true; });
-  renderMasthead();
+  renderMasthead(); wantNudge();
   lastViewSig = viewSig();
   window.scrollTo(0, toTop === true ? 0 : y);
 }
@@ -1644,10 +1837,14 @@ $('content').addEventListener('click', e => {
     if (k === 'month') { const [y, m] = ymAdd(`${monthCursor.y}-${String(monthCursor.m+1).padStart(2,'0')}`, +n).split('-').map(Number); monthCursor = { y, m: m - 1 }; }
     else if (k === 'year') yearCursor += +n; else if (k === 'fund') fundMonth = ymAdd(fundMonth || currentYM(), +n); else if (k === 'budget') budgetYear += +n; else dataYear += +n;
     render(); }
-  else if (t = at('[data-seg]')) { const [k, v] = t.dataset.seg.split(':'); if (k === 'view') trackView = v; else if (k === 'worthview') worthView = v; else worthMode = v; render(); }
+  else if (t = at('[data-seg]')) { const [k, v] = t.dataset.seg.split(':'); if (k === 'view') trackView = v; else if (k === 'worthview') worthView = v; else if (k === 'listview') listView = v; else worthMode = v; render(); }
   else if (t = at('[data-jump-month]')) { monthCursor = { y: yearCursor, m: +t.dataset.jumpMonth }; trackView = 'month'; render(true); }
   else if (t = at('[data-track]')) toggleTrack(t.dataset.track);
   else if (t = at('[data-line]')) editLine(t.dataset.line, t.dataset.lineMonth || (activeTab === 'funds' ? fundMonth || currentYM() : ''));
+  else if (t = at('[data-wantbuy]')) buyWant(t.dataset.wantbuy);
+  else if (t = at('[data-wantback]')) unbuyWant(t.dataset.wantback);
+  else if (t = at('[data-wantdel]')) removeWant(t.dataset.wantdel);
+  else if (t = at('[data-want]')) editWant(t.dataset.want, t.dataset.list);
   else if (at('[data-addfund]')) editLine('', currentYM(), true);
   else if (t = at('[data-fundmove]')) moveForm(t.dataset.fundmove);
   else if (t = at('[data-delmove]')) { const [k, id] = t.dataset.delmove.split(':'); openModal({ title: 'Undo this?', text: 'The fund goes back to what it was before, for both of you.', confirmLabel: 'Undo it', onConfirm: () => { const raw = books.lines[k], a = Object.assign({}, raw.adds); delete a[id]; saveToBooks([['lines', k, Object.assign({}, raw, { adds: a })]], 'Undone'); } }); }
@@ -1670,7 +1867,7 @@ function refreshView(force){
     const dateEl = document.getElementById('dateInput');
     if (!draft.date && document.activeElement !== dateEl) dateEl.value = todayISO();
     fillCategories();
-    renderMasthead();
+    renderMasthead(); wantNudge();
     lastViewSig = sig;
   } else {
     render();
@@ -1681,6 +1878,7 @@ document.querySelectorAll('.tab').forEach(t => {
   t.addEventListener('click', () => { activeTab = t.dataset.tab; render(true); });
 });
 
+document.getElementById('wantNudge').onclick = () => { activeTab = 'wants'; listView = 'fits'; render(true); };
 document.getElementById('refreshBtn').onclick = () => sync({ userAsked: true });
 
 async function exportBackup(){
@@ -1750,7 +1948,7 @@ function restoreFromFile(file){
     }
     const setup = isObj(parsed) && parsed.setup === true;
     const count = kind => add.filter(a => a[0] === kind).length, say = (n, one, many) => n ? [`${n} ${n === 1 ? one : many}`] : [];
-    const what = [].concat(say(missing.length, 'entry', 'entries'), say(count('lines'), 'budget line', 'budget lines'), say(count('income') + count('tax'), 'income and tax setting', 'income and tax settings'), say(count('accounts'), 'net worth account', 'net worth accounts'), say(count('checks'), 'net worth check-in', 'net worth check-ins'));
+    const what = [].concat(say(missing.length, 'entry', 'entries'), say(count('lines'), 'budget line', 'budget lines'), say(count('income') + count('tax'), 'income and tax setting', 'income and tax settings'), say(count('accounts'), 'net worth account', 'net worth accounts'), say(count('checks'), 'net worth check-in', 'net worth check-ins'), say(count('wants'), 'thing on your lists', 'things on your lists'));
     const stamp = parsed && typeof parsed.exportedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(parsed.exportedAt) ? parsed.exportedAt.slice(0,10) : '';
     openModal({
       title: setup ? 'Load your budget and net worth?' : 'Add back what\u2019s missing?',

@@ -194,6 +194,10 @@ async function run(){
         if (a.ok && d.ok) pass(`Saving to the ${label} works for your account`, 'The test item is already gone again.');
         else fail(`Saving to the ${label} didn\u2019t work`, a.ok ? 'The test item couldn\u2019t be removed. Run this check again to clean it up.' : a.status === 401 ? 'Permission denied. Check the rules were pasted exactly.' : offline);
       }
+      const w = await req(withAuth('/plan/wants.json', token), json('PATCH', { zz_safety_check: { label: 'Safety check' } }));
+      const x = w.ok ? await req(withAuth('/plan/wants.json', token), json('PATCH', { zz_safety_check: null })) : { ok: false };
+      if (w.ok && x.ok) pass('Saving to your lists works for your account', 'The test item is already gone again.');
+      else fail('Saving to your lists didn\u2019t work', w.ok ? 'The test item couldn\u2019t be removed. Run this check again to clean it up.' : w.status === 401 ? 'The newest rules aren\u2019t in Firebase yet. Paste them in Realtime Database \u2192 Rules and click Publish.' : offline);
     }
 
     // 3. Try to write somewhere the app never writes. The protection rules
